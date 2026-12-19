@@ -78,11 +78,20 @@ pub struct Item {
 #derive(@json.ToJson)
 pub struct Report {
   groups : Array[Group]
+  shift_runs : Array[ShiftRun]
   missing : Array[Item]
   extra : Array[Item]
   title_conflicts : Array[Conflict]
   unmatched_toc : Int32
   unmatched_ff : Int32
+}
+
+#derive(@json.ToJson)
+pub struct ShiftRun {
+  first_line : Int32
+  last_line : Int32
+  count : Int32
+  delta_s : String
 }
 
 pub struct Time {

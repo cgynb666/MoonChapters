@@ -103,7 +103,25 @@ def exercise(page):
     assert not right.input_value() and page.is_disabled('#download')
     page.click('[data-mode=check]')
     assert left.input_value() == untrusted
+    left.fill('01:00 A\n02:00 B')
+    assert page.is_hidden('#to-export')
+    right.fill(';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1\nSTART=10\nEND=70\ntitle=A\n[CHAPTER]\nTIMEBASE=1/1\nSTART=70\nEND=90\ntitle=B')
+    page.click('#run')
+    expect(page.locator('#results')).to_contain_text('连续 2 章均提前 50 秒')
+    assert json.loads(downloaded(page))['shift_runs'][0]['delta_s'] == '-50'
+    page.once('dialog',lambda dialog: dialog.dismiss())
+    page.click('#to-export')
+    assert page.is_visible('#to-export')
+    page.click('[data-mode=export]')
+    page.click('[data-source=toc]')
+    assert page.input_value('#length') == '230'
+    page.click('[data-mode=check]')
     page.on('dialog',lambda dialog: dialog.accept())
+    page.click('#to-export')
+    assert left.input_value() == '01:00 A\n02:00 B'
+    assert page.input_value('#length') == '' and not right.input_value()
+    assert page.is_disabled('#download') and page.is_hidden('#to-export')
+    page.click('[data-mode=check]')
     page.click('#reset')
     for width in (320, 390, 720, 768, 1024, 1440):
         page.set_viewport_size({'width':width, 'height':850})

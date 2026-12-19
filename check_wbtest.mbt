@@ -107,3 +107,21 @@ test "avoid claiming a rename beside an ambiguous anchor or a wider gap" {
     assert_true(align(a, parse_toc(other), false).title_conflicts.is_empty())
   }
 }
+
+///|
+test "only adjacent unique matches with identical offsets form a run" {
+  let a = parse_toc("01:00 A\n\n02:00 B\n03:00 C\n04:00 D")
+  let b = parse_toc("00:10 A\n01:10 B\n03:01 C\n04:01 D")
+  let r = align(a, b, false)
+  assert_true(r.shift_runs.length() == 2)
+  let span = r.shift_runs[0]
+  assert_true(span.first_line == 1 && span.last_line == 3 && span.count == 2)
+  assert_true(span.delta_s == "-50" && r.shift_runs[1].delta_s == "1")
+  assert_true(render_report(r).contains("连续 2 章均早 50 秒"))
+  let x = parse_toc("00:10 A\n02:10 C")
+  assert_true(align(a, x, false).shift_runs.is_empty())
+  assert_true(align(x, a, false).shift_runs.is_empty())
+  let y = parse_toc("01:00 A\n02:00 A\n03:00 C")
+  assert_true(align(y, x, false).shift_runs.is_empty())
+  assert_true(align(a, a, false).shift_runs.is_empty())
+}

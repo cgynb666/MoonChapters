@@ -5,8 +5,21 @@ fn label(title : String) -> String {
 }
 
 ///|
+fn shift_label(delta : String) -> String {
+  match delta.strip_prefix("-") {
+    Some(rest) => "早 \{rest}"
+    None => "晚 \{delta}"
+  }
+}
+
+///|
 pub fn render_report(r : Report) -> String {
   let lines : Array[String] = []
+  for span in r.shift_runs {
+    lines.push(
+      "目录第 \{span.first_line} 至 \{span.last_line} 行，连续 \{span.count} 章均\{shift_label(span.delta_s)} 秒。请检查这段之前是否有剪辑。",
+    )
+  }
   for x in r.missing {
     lines.push("缺章  目录第 \{x.line} 行「\{label(x.title)}」")
   }
@@ -34,10 +47,7 @@ pub fn render_report(r : Report) -> String {
     for c in group.candidates {
       let delta = c.delta_s
       let when = if shift {
-        match delta.strip_prefix("-") {
-          Some(rest) => "早 \{rest}"
-          None => "晚 \{delta}"
-        }
+        shift_label(delta)
       } else if delta.has_prefix("-") || delta == "0" {
         "相差 \{delta}"
       } else {

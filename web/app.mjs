@@ -115,6 +115,11 @@ function row({kind,label,title,detail,toc,ff}) {
 }
 function summary(report) {
   const rows = [], normal = []
+  for (const span of report.shift_runs) {
+    const delta = span.delta_s
+    const when = delta.startsWith('-') ? '提前 '+delta.slice(1) : '晚 '+delta
+    add(results,'p','info','目录第 '+span.first_line+' 至 '+span.last_line+' 行，连续 '+span.count+' 章均'+when+' 秒。请检查这段之前是否有剪辑。')
+  }
   for (const {title,line} of report.missing)
     rows.push({kind:'missing',label:'缺章',title,toc:line,detail:'章节表中缺少这一章'})
   for (const {title,line} of report.extra)
@@ -150,6 +155,7 @@ function summary(report) {
 }
 function invalidate() {
   state.ready = false
+  $('#to-export').hidden = true
   revision++
   output = ''
   results.replaceChildren()
@@ -176,6 +182,7 @@ function run(event) {
     if (checking) {
       output = JSON.stringify(r,null,2)
       summary(r)
+      $('#to-export').hidden = false
     } else {
       output = right.value = r.text
       paint(right,true)
@@ -268,6 +275,15 @@ $('#clear').onclick = () => {
 round.onchange = () => { state.round = round.value; run() }
 duration.oninput = () => edit(duration)
 $('#run').onclick = run
+$('#to-export').onclick = () => {
+  if (mode!=='check' || !state.ready) return
+  const toc = modes.toc
+  if (toc.custom && (toc.left || toc.duration) && !confirm('用核对页的左侧原文替换转换页的目录并清空总时长？')) return
+  Object.assign(toc,{left:left.value,duration:'',custom:true,ready:false})
+  source = 'toc'
+  setMode(source)
+  duration.focus()
+}
 $('#guide').onclick = () => $('#help').showModal()
 $('#close').onclick = () => $('#help').close()
 document.addEventListener('keydown',event=>{

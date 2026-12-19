@@ -84,9 +84,20 @@ fn Entry::item(self : Entry) -> Item {
 }
 
 ///|
+/// Consecutive, unambiguous matches with the same exact offset in seconds.
+#derive(ToJson)
+pub struct ShiftRun {
+  first_line : Int32
+  last_line : Int32
+  count : Int32
+  delta_s : String
+}
+
+///|
 #derive(ToJson)
 pub struct Report {
   groups : Array[Group]
+  shift_runs : Array[ShiftRun]
   missing : Array[Item]
   extra : Array[Item]
   title_conflicts : Array[Conflict]
@@ -155,6 +166,33 @@ pub fn align(
       title_conflicts.push({ toc: a[i - 1].item(), ff: b[j - 1].item(), })
     }
   }
+  // Require adjacency on both timelines, even across skipped blank lines.
+  let shift_runs : Array[ShiftRun] = []
+  let mut pos = 0
+  while pos < size {
+    if groups[pos].kind != "SHIFT" {
+      pos += 1
+      continue
+    }
+    let (i, j) = ranks[pos][0]
+    let first = groups[pos].candidates[0]
+    let mut stop = pos + 1
+    while stop < size &&
+          groups[stop].kind == "SHIFT" &&
+          ranks[stop][0] == (i + stop - pos, j + stop - pos) &&
+          groups[stop].candidates[0].delta_s == first.delta_s {
+      stop += 1
+    }
+    if stop - pos >= 2 {
+      shift_runs.push({
+        first_line: first.toc_line,
+        last_line: groups[stop - 1].candidates[0].toc_line,
+        count: stop - pos,
+        delta_s: first.delta_s,
+      })
+    }
+    pos = stop
+  }
   let missing = []
   let extra = []
   for i, x in a {
@@ -169,6 +207,7 @@ pub fn align(
   }
   {
     groups,
+    shift_runs,
     missing,
     extra,
     title_conflicts,
