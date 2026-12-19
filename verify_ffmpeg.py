@@ -26,8 +26,16 @@ with TemporaryDirectory() as tmp:
         for ch, start, end, title in zip(chapters, [0, 76], [76, 225], ["开场", "例题#1=A;B"]):
             unit = Fraction(ch["time_base"])
             assert ch["tags"]["title"] == title, (target.name, ch)
+            # Older MP4 muxers use whole milliseconds. Preserve exact CD
+            # frames in our file, then require nearest-tick muxer rounding.
+            if target == metadata:
+                assert unit == Fraction(1, 75), (target.name, ch)
+                tolerance = 0
+            else:
+                assert 0 < unit <= Fraction(1, 1000), (target.name, ch)
+                tolerance = unit / 2
             for field, expected in (("start", start), ("end", end)):
-                assert abs(ch[field] * unit - Fraction(expected, 75)) <= Fraction(1, 10**9), (target.name, ch, field)
+                assert abs(ch[field] * unit - Fraction(expected, 75)) <= tolerance, (target.name, ch, field)
         data[target.name] = chapters
     toc = root / "toc.txt"
     tricky = root / "escapes.ffmeta"
