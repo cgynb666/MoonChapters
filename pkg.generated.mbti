@@ -17,6 +17,8 @@ pub fn parse_ffmeta(String) -> Array[Entry] raise Invalid
 
 pub fn parse_toc(String) -> Array[Entry] raise Invalid
 
+pub fn render_ffmeta(Array[Entry], total_seconds? : @bigint.BigInt) -> String raise Invalid
+
 pub fn render_report(Report) -> String
 
 // Errors
