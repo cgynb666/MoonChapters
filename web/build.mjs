@@ -1,0 +1,23 @@
+// Build a single HTML document that also opens over file:// without a server.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+const path = name => new URL(name, import.meta.url)
+const read = name => readFileSync(path(name), 'utf8').replaceAll('\r\n', '\n')
+const sample = name => read('../examples/' + name).trimEnd()
+const fixtures = {
+  toc: sample('课程目录.txt'), ff: sample('发布前章节表.ffmeta'),
+  repeated: sample('同名目录.txt'), ambiguous: sample('同名章节.ffmeta'),
+  complete: sample('同名完整章节.ffmeta'), cue: sample('两段课程.cue')
+}
+const core = read('../_build/js/release/build/js/js.js')
+const main = read('app.mjs')
+  .replace('./core.js', 'data:text/javascript;base64,' + Buffer.from(core).toString('base64'))
+  .replace('/*fixtures*/null', () => JSON.stringify(fixtures).replaceAll('<', '\\u003c'))
+const document = read('index.html')
+  .replace('/*styles*/', () => read('styles.css'))
+  .replace('/*module*/', () => main)
+  .replace('<!--license-->', () => '<!--\n' + read('../LICENSE') + '-->')
+mkdirSync(path('../_build/site/'), { recursive: true })
+const out = path('../_build/site/index.html')
+writeFileSync(out, document)
+console.log(fileURLToPath(out))

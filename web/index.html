@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在浏览器中核对课程目录和 FFmetadata 章节表，或将目录及 CUE 分轨表导出为 FFmetadata。">
+  <title>MoonChapters · 音视频章节核对与转换</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23445ff5' width='32' height='32' rx='9'/%3E%3Cpath stroke='white' stroke-linecap='round' stroke-width='3' d='M7 14v5m6-11v16m6-13v10m6-7v4'/%3E%3C/svg%3E">
+  <style>/*styles*/</style>
+</head>
+<body>
+<!--license-->
+<header>
+  <div class="wrap top">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
+        <defs><linearGradient id="brand" x2=".9" y2="1"><stop stop-color="#658aff"/><stop offset="1" stop-color="#3546ed"/></linearGradient></defs>
+        <rect width="40" height="40" rx="12" fill="url(#brand)"/>
+        <path d="M8 18v6m6-13v18m6-21v17m6-11v8m6-5v2" stroke="white" stroke-linecap="round" stroke-width="3.4"/>
+      </svg>MoonChapters
+    </div>
+    <nav aria-label="工具">
+      <button data-mode="check" aria-pressed="true"><i data-i="compare"></i>章节核对</button>
+      <button data-mode="export" aria-pressed="false"><i data-i="convert"></i>格式转换</button>
+    </nav>
+    <div class="links">
+      <button id="guide" aria-label="使用指南"><i data-i="book"></i><span>使用指南</span></button>
+      <a href="https://github.com/cgynb666/MoonChapters" target="_blank" rel="noopener noreferrer" aria-label="访问 GitHub 仓库"><i data-i="github"></i><span>GitHub</span><i data-i="arrow"></i></a>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <div>
+      <h1>音视频章节核对</h1>
+      <p id="description">对照文本目录与 FFmetadata 章节表，找出漏章、时间偏移和同名歧义。</p>
+    </div>
+    <svg id="wave" viewBox="0 0 500 140" aria-hidden="true"></svg>
+  </section>
+
+  <div class="toolbar">
+    <div id="presets" class="presets" role="group" aria-label="选择示例">
+      <span><i data-i="layers"></i>示例</span>
+      <button data-preset="0" aria-pressed="true">漏章与偏移</button>
+      <button data-preset="1" aria-pressed="false">同名歧义</button>
+      <button data-preset="2" aria-pressed="false">完全匹配</button>
+    </div>
+    <div id="formats" class="presets" role="group" aria-label="选择来源" hidden>
+      <span>来源</span>
+      <button data-source="toc" aria-pressed="true">文本目录</button>
+      <button data-source="cue" aria-pressed="false">CUE 分轨表</button>
+    </div>
+    <div class="actions">
+      <button id="reset" title="恢复当前示例"><i data-i="reset"></i>重置示例</button>
+      <button id="clear"><i data-i="trash"></i>清空</button>
+    </div>
+  </div>
+
+  <section class="editors" aria-label="章节数据">
+    <article class="editor">
+      <div class="bar">
+        <i data-i="text" class="tile"></i><h2><label for="left" id="left-label">文本目录</label></h2>
+        <small id="left-ext">.txt</small>
+        <button data-import="left" aria-label="导入左侧文件"><i data-i="upload"></i>导入文件</button>
+      </div>
+      <div class="code">
+        <div class="numbers" aria-hidden="true"></div><pre aria-hidden="true"></pre>
+        <textarea id="left" spellcheck="false" wrap="off" autocapitalize="off" placeholder="00:00 开场&#10;01:00 例题"></textarea>
+      </div>
+    </article>
+    <article class="editor">
+      <div class="bar">
+        <i data-i="code" class="tile violet"></i><h2><label for="right" id="right-label">FFmetadata 章节表</label></h2>
+        <small>.ffmeta</small>
+        <button data-import="right" aria-label="导入章节表"><i data-i="upload"></i>导入文件</button>
+        <button id="copy" hidden><i data-i="copy"></i>复制</button>
+      </div>
+      <div class="code">
+        <div class="numbers" aria-hidden="true"></div><pre aria-hidden="true"></pre>
+        <textarea id="right" spellcheck="false" wrap="off" autocapitalize="off" placeholder="粘贴以 ;FFMETADATA1 开头的章节表"></textarea>
+      </div>
+    </article>
+  </section>
+  <input type="file" id="picker" hidden>
+  <div class="controls">
+    <label id="rounding">时间取整
+      <select id="round"><option value="floor">向下取整</option><option value="nearest">四舍五入</option></select>
+    </label>
+    <label id="duration" hidden><span>总时长（秒）</span><input type="text" id="length" inputmode="numeric" maxlength="50000"></label>
+    <div class="private"><i data-i="shield"></i>仅在本地处理，文件不会上传</div>
+    <button id="run" class="primary"><i data-i="play"></i><span>开始核对</span></button>
+  </div>
+  <div id="message" role="status"></div>
+  <section id="report" aria-labelledby="result-title">
+    <div class="bar">
+      <i data-i="list" class="result-icon"></i><h2 id="result-title">核对结果</h2>
+      <div id="counts"></div>
+      <button id="download"><i data-i="download"></i><span>下载 JSON</span></button>
+    </div>
+    <div id="results"></div>
+    <button id="more" hidden>显示更多</button>
+  </section>
+  <noscript>请启用 JavaScript 以运行 MoonChapters。</noscript>
+</main>
+<footer class="wrap"><span>MoonChapters</span> · 由 MoonBit 驱动 <a href="https://github.com/cgynb666/MoonChapters/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></footer>
+
+<dialog id="help" aria-labelledby="help-title">
+  <div class="bar"><h2 id="help-title">使用指南</h2><button id="close" aria-label="关闭"><i data-i="x"></i></button></div>
+  <div class="guide-body">
+    <h3>核对两份章节数据</h3>
+    <p>左侧每行填入 <code>MM:SS 标题</code> 或 <code>HH:MM:SS 标题</code>，按时间递增。右侧粘贴以 <code>;FFMETADATA1</code> 开头的章节表。可拖入 UTF-8 文本文件，单份上限 2 MiB。无需提供音视频。</p>
+    <p>点击「开始核对」或按 Ctrl / ⌘ + Enter。默认将 60.4 秒视作 01:00，选择四舍五入则将 60.5 秒视作 01:01。结果保留精确时差，点击行号可定位原文。</p>
+    <h3>怎样理解同名歧义？</h3>
+    <p>按标题和先后顺序尽可能多地配对。若同一位置有多种最优选择，工具会列出候选。请对照内容人工确认，候选之间可能相互制约。</p>
+    <h3>导出 FFmetadata</h3>
+    <p>切换到「格式转换」，导入目录并填入总秒数，或导入音频 CUE 并依次填写各 FILE 的帧数（每秒 75 帧，英文逗号分隔）。每轨需要 TITLE 和 INDEX 01。仅导出章节标题和时间。</p>
+    <p>核对与转换各自保留本次编辑，刷新或关闭页面后清空。切换示例会重载输入，请及时保存修改。</p>
+  </div>
+</dialog>
+<script type="module">/*module*/</script>
+</body>
+</html>

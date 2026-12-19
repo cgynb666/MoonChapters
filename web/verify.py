@@ -1,0 +1,103 @@
+"""Browser regression checks for the actual one-file build. Requires Chrome and Playwright."""
+import json
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+URL = sys.argv[1] if len(sys.argv) > 1 else (ROOT / '_build/site/index.html').as_uri()
+
+
+def sample(name):
+    return (ROOT / 'examples' / name).read_text(encoding='utf-8')
+
+
+def downloaded(page):
+    with page.expect_download() as action:
+        page.click('#download')
+    return action.value.path().read_text(encoding='utf-8')
+
+
+def exercise(page):
+    errors, requests = [], []
+    page.on('pageerror', lambda err: errors.append(str(err)[:120]))
+    page.on('request', lambda req: requests.append(req.resource_type))
+    page.goto(URL, wait_until='load', timeout=45000)
+    page.set_default_timeout(5000)
+    left, right = page.locator('#left'), page.locator('#right')
+    expect(page.locator('#results')).to_contain_text('晚 5 秒')
+    report = json.loads(downloaded(page))
+    assert report['missing'] == [{'line': 3, 'title': '练习'}]
+    assert report['groups'][1]['candidates'][0]['delta_s'] == '2/5'
+    page.locator('.jump button').first.click()
+    assert left.evaluate('e=>e.value.slice(e.selectionStart,e.selectionEnd)') == '02:00 练习'
+    page.click('[data-preset="1"]')
+    assert len(page.locator('.entry .ambiguous').all()) == 2
+    page.click('[data-preset="2"]')
+    expect(page.locator('#counts')).to_have_text('正常 4')
+    page.click('#guide')
+    expect(page.locator('dialog')).to_be_visible()
+    page.keyboard.press('Escape')
+    page.click('#clear')
+    assert not left.input_value() and not right.input_value()
+    assert page.is_disabled('#download')
+    page.click('#run')
+    expect(page.locator('#message')).to_contain_text('目录为空')
+    for selector, name in [('left', '课程目录.txt'), ('right', '发布前章节表.ffmeta')]:
+        with page.expect_file_chooser() as chooser:
+            page.click('[data-import='+selector+']')
+        chooser.value.set_files(ROOT / 'examples' / name)
+        expect(page.locator('#'+selector)).to_have_value(sample(name))
+    right.fill(right.input_value().replace('60400', '60600'))
+    page.keyboard.press('Control+Enter')
+    expect(page.locator('#counts')).to_contain_text('偏移 1')
+    page.select_option('#round', 'nearest')
+    expect(page.locator('#counts')).to_contain_text('偏移 2')
+    with page.expect_file_chooser() as chooser:
+        page.click('[data-import=left]')
+    chooser.value.set_files({'name':'bad.txt', 'mimeType':'text/plain', 'buffer':b'\xff'})
+    expect(page.locator('#message')).to_contain_text('未导入')
+    assert left.input_value() == sample('课程目录.txt')
+    untrusted = '00:00 <img src=x onerror=alert(1)>'
+    left.fill(untrusted)
+    page.click('#run')
+    expect(page.locator('#results')).to_contain_text('<img src=x')
+    assert not page.locator('img').count()
+    page.click('[data-mode=export]')
+    assert right.get_attribute('readonly') is not None
+    assert downloaded(page).count('[CHAPTER]') == 4
+    page.fill('#length','180')
+    assert not right.input_value() and page.is_disabled('#download')
+    page.click('#run')
+    expect(page.locator('#message')).to_contain_text('晚于起点')
+    page.fill('#length','230')
+    page.click('#run')
+    assert 'END=230' in downloaded(page)
+    page.click('[data-source=cue]')
+    assert downloaded(page).strip() == sample('预期.ffmeta').strip()
+    page.fill('#length','76， 149')
+    page.click('#run')
+    assert right.input_value().strip() == sample('预期.ffmeta').strip()
+    with page.expect_file_chooser() as chooser:
+        page.click('[data-import=left]')
+    chooser.value.set_files(ROOT / 'examples' / '两段课程.cue')
+    expect(page.locator('#length')).to_have_value('')
+    assert not right.input_value() and page.is_disabled('#download')
+    page.click('[data-mode=check]')
+    assert left.input_value() == untrusted
+    page.on('dialog',lambda dialog: dialog.accept())
+    page.click('#reset')
+    for width in (320, 390, 720, 768, 1024, 1440):
+        page.set_viewport_size({'width':width, 'height':850})
+        for mode in ('export','check'):
+            page.click('[data-mode='+mode+']')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,mode)
+    assert not errors, errors
+    assert set(requests) == {'document'}, requests
+    print('Passed browser checks for reports, line links, imports, errors, exports, layout and network isolation.')
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel='chrome', headless=True)
+    exercise(browser.new_page())
+    browser.close()
