@@ -11,9 +11,13 @@ pub fn align(Array[Entry], Array[Entry], Bool) -> Report raise Invalid
 
 pub fn check_json(String, String, Bool) -> String
 
+pub fn check_text(String, String, Bool) -> String
+
 pub fn parse_ffmeta(String) -> Array[Entry] raise Invalid
 
 pub fn parse_toc(String) -> Array[Entry] raise Invalid
+
+pub fn render_report(Report) -> String
 
 // Errors
 pub(all) suberror Invalid {

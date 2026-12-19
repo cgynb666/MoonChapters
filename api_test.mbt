@@ -16,3 +16,18 @@ test "public API retains chapter precision and the original tick unit" {
     r.groups[0].kind == "OK" && r.groups[0].candidates[0].delta_s == "1/75",
   )
 }
+
+///|
+test "plain text discloses both signed candidates" {
+  let report = @moonchapters.align(
+    @moonchapters.parse_toc("01:00 A\n03:00 A"),
+    @moonchapters.parse_toc("02:00 A"),
+    false,
+  )
+  let text = @moonchapters.render_report(report)
+  assert_true(
+    text.contains("相差 +60 秒") &&
+    text.contains("相差 -60 秒") &&
+    !text.contains("缺章"),
+  )
+}
