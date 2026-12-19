@@ -1,0 +1,76 @@
+///|
+test "integer display and signed differences" {
+  assert_true(ratio(60400N, 1000N).display(false) == 60N)
+  assert_true(ratio(121N, 2N).display(true) == 61N)
+  assert_true(ratio(181N, 3N).display(true) == 60N)
+  assert_true(ratio(60400N, 1000N).delta(61N) == "-3/5")
+  assert_true(
+    ratio(9223372036854775807N * 1000N, 1000N).delta(9223372036854775806N) ==
+    "1",
+  )
+}
+
+///|
+test "directory keeps physical lines" {
+  let d = directory("\uFEFF\r\n00:00:01\t 汉字 😀 \r\n\r\n61:02 练习")
+  assert_true(d[0].line == 2 && d[0].title == "汉字 😀")
+  assert_true(d[1].line == 4 && d[1].start.n == 3662N)
+}
+
+///|
+test "ffmetadata default nanoseconds, escapes, continued lines" {
+  let rows = metadata(
+    ";FFMETADATA1\n[CHAPTER]\nSTART=1500000000\nEND=2000000000\ntitle=A\\=B\\#\\;\\\\C\\\n下一行",
+  )
+  assert_true(rows[0].title == "A=B#;\\C\n下一行")
+  assert_true(rows[0].start.delta(0N) == "3/2")
+}
+
+///|
+test "reject invalid metadata and times without a partial success" {
+  for
+    block in [
+      "TIMEBASE=1/0\nSTART=0\nEND=1", "START=-1\nEND=1", "START=1", "START=2\nEND=2",
+      "START=0\nEND=9223372036854775808", "START=1\nEND=5\ntitle=B\n[CHAPTER]\nSTART=3\nEND=6",
+    ] {
+    assert_true(
+      check_json("00:00 A", ";FFMETADATA1\n[CHAPTER]\n\{block}\ntitle=A", false).contains(
+        "\"error\"",
+      ),
+    )
+  }
+  for
+    text in [
+      "00:60 A", "01:60:05 A", "01:00 A\n00:59 B", "00:00", "", "01:01.2 B",
+    ] {
+    assert_true(
+      check_json(
+        text, ";FFMETADATA1\n[CHAPTER]\nSTART=0\nEND=1\ntitle=A", false,
+      ).contains("\"error\""),
+    )
+  }
+}
+
+///|
+test "unique anchors can isolate a possible rename" {
+  let a = directory("00:00 A\n00:01 B\n00:02 C")
+  let b = directory("00:00 A\n00:01 D\n00:02 C")
+  let report = compare(a, b, false)
+  assert_true(
+    report.title_conflicts.length() == 1 &&
+    report.missing.is_empty() &&
+    report.extra.is_empty(),
+  )
+  assert_true(report.title_conflicts[0].ff.title == "D")
+}
+
+///|
+test "crossed titles never become arbitrary matches" {
+  let r = compare(
+    directory("00:00 A\n00:01 B"),
+    directory("00:00 B\n00:01 A"),
+    false,
+  )
+  assert_true(r.groups.length() == 1 && r.groups[0].candidates.length() == 2)
+  assert_true(r.groups[0].kind == "AMBIGUOUS")
+}
