@@ -50,7 +50,7 @@ fn alternatives(
 
 ///|
 #derive(ToJson)
-priv struct Candidate {
+pub struct Candidate {
   title : String
   toc_line : Int32
   ff_line : Int32
@@ -59,21 +59,21 @@ priv struct Candidate {
 
 ///|
 #derive(ToJson)
-priv struct Group {
+pub struct Group {
   kind : String
   candidates : Array[Candidate]
 }
 
 ///|
 #derive(ToJson)
-priv struct Item {
+pub struct Item {
   line : Int32
   title : String
 }
 
 ///|
 #derive(ToJson)
-priv struct Conflict {
+pub struct Conflict {
   toc : Item
   ff : Item
 }
@@ -85,7 +85,7 @@ fn Entry::item(self : Entry) -> Item {
 
 ///|
 #derive(ToJson)
-priv struct Report {
+pub struct Report {
   groups : Array[Group]
   missing : Array[Item]
   extra : Array[Item]
@@ -95,11 +95,15 @@ priv struct Report {
 }
 
 ///|
-fn compare(
+/// Match whole-second TOC entries against a precise chapter timeline.
+pub fn align(
   a : Array[Entry],
   b : Array[Entry],
   nearest : Bool,
 ) -> Report raise Invalid {
+  for x in a {
+    guard x.start.d == 1N else { raise Input("目录起点需要整秒") }
+  }
   let ranks = alternatives(a, b)
   let seen_a = Array::make(a.length(), false)
   let seen_b = Array::make(b.length(), false)
@@ -164,9 +168,9 @@ fn compare(
 ///|
 pub fn check_json(toc : String, ff : String, nearest : Bool) -> String {
   try {
-    let a = directory(toc)
-    let b = metadata(ff)
-    @json.ToJson::to_json(compare(a, b, nearest)).stringify()
+    let a = parse_toc(toc)
+    let b = parse_ffmeta(ff)
+    @json.ToJson::to_json(align(a, b, nearest)).stringify()
   } catch {
     Input(msg) => {
       let failure : Json = { "error": @json.ToJson::to_json(msg) }

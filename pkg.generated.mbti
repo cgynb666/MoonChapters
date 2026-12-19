@@ -1,12 +1,74 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "cgynb666/moonchapters"
 
+import {
+  "moonbitlang/core/bigint",
+  "moonbitlang/core/json",
+}
+
 // Values
+pub fn align(Array[Entry], Array[Entry], Bool) -> Report raise Invalid
+
 pub fn check_json(String, String, Bool) -> String
 
+pub fn parse_ffmeta(String) -> Array[Entry] raise Invalid
+
+pub fn parse_toc(String) -> Array[Entry] raise Invalid
+
 // Errors
+pub(all) suberror Invalid {
+  Input(String)
+}
 
 // Types and methods
+#derive(@json.ToJson)
+pub struct Candidate {
+  title : String
+  toc_line : Int32
+  ff_line : Int32
+  delta_s : String
+}
+
+#derive(@json.ToJson)
+pub struct Conflict {
+  toc : Item
+  ff : Item
+}
+
+pub struct Entry {
+  title : String
+  line : Int32
+  start : Time
+  end : Time?
+  scale : Time?
+}
+
+#derive(@json.ToJson)
+pub struct Group {
+  kind : String
+  candidates : Array[Candidate]
+}
+
+#derive(@json.ToJson)
+pub struct Item {
+  line : Int32
+  title : String
+}
+
+#derive(@json.ToJson)
+pub struct Report {
+  groups : Array[Group]
+  missing : Array[Item]
+  extra : Array[Item]
+  title_conflicts : Array[Conflict]
+  unmatched_toc : Int32
+  unmatched_ff : Int32
+}
+
+pub struct Time {
+  n : @bigint.BigInt
+  d : @bigint.BigInt
+}
 
 // Type aliases
 

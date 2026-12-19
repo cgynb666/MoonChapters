@@ -12,14 +12,14 @@ test "integer display and signed differences" {
 
 ///|
 test "directory keeps physical lines" {
-  let d = directory("\uFEFF\r\n00:00:01\t 汉字 😀 \r\n\r\n61:02 练习")
+  let d = parse_toc("\uFEFF\r\n00:00:01\t 汉字 😀 \r\n\r\n61:02 练习")
   assert_true(d[0].line == 2 && d[0].title == "汉字 😀")
   assert_true(d[1].line == 4 && d[1].start.n == 3662N)
 }
 
 ///|
 test "ffmetadata default nanoseconds, escapes, continued lines" {
-  let rows = metadata(
+  let rows = parse_ffmeta(
     ";FFMETADATA1\n[CHAPTER]\nSTART=1500000000\nEND=2000000000\ntitle=A\\=B\\#\\;\\\\C\\\n下一行",
   )
   assert_true(rows[0].title == "A=B#;\\C\n下一行")
@@ -53,9 +53,9 @@ test "reject invalid metadata and times without a partial success" {
 
 ///|
 test "unique anchors can isolate a possible rename" {
-  let a = directory("00:00 A\n00:01 B\n00:02 C")
-  let b = directory("00:00 A\n00:01 D\n00:02 C")
-  let report = compare(a, b, false)
+  let a = parse_toc("00:00 A\n00:01 B\n00:02 C")
+  let b = parse_toc("00:00 A\n00:01 D\n00:02 C")
+  let report = align(a, b, false)
   assert_true(
     report.title_conflicts.length() == 1 &&
     report.missing.is_empty() &&
@@ -66,9 +66,9 @@ test "unique anchors can isolate a possible rename" {
 
 ///|
 test "crossed titles never become arbitrary matches" {
-  let r = compare(
-    directory("00:00 A\n00:01 B"),
-    directory("00:00 B\n00:01 A"),
+  let r = align(
+    parse_toc("00:00 A\n00:01 B"),
+    parse_toc("00:00 B\n00:01 A"),
     false,
   )
   assert_true(r.groups.length() == 1 && r.groups[0].candidates.length() == 2)

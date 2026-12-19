@@ -1,8 +1,10 @@
 ///|
-priv struct Entry {
+pub struct Entry {
   title : String
   line : Int32
   start : Time
+  end : Time?
+  scale : Time?
 }
 
 ///|
@@ -15,7 +17,7 @@ fn normalize(text : String) -> String {
 }
 
 ///|
-fn directory(text : String) -> Array[Entry] raise Invalid {
+pub fn parse_toc(text : String) -> Array[Entry] raise Invalid {
   let result : Array[Entry] = []
   for idx, row in normalize(text).split("\n").collect() {
     let s = row.trim().to_owned()
@@ -32,7 +34,7 @@ fn directory(text : String) -> Array[Entry] raise Invalid {
     if result.length() > 0 && !result[result.length() - 1].start.before(start) {
       raise Input("目录第 \{line} 行起点未递增")
     }
-    result.push({ title, line, start, })
+    result.push({ title, line, start, end: None, scale: None, })
   }
   guard !result.is_empty() else { raise Input("目录为空") }
   result
@@ -93,7 +95,7 @@ fn Block::read(
 }
 
 ///|
-fn metadata(text : String) -> Array[Entry] raise Invalid {
+pub fn parse_ffmeta(text : String) -> Array[Entry] raise Invalid {
   let rows = normalize(text).split("\n").collect()
   guard rows[0] == ";FFMETADATA1" else {
     raise Input("章节表缺少 ;FFMETADATA1 文件头")
@@ -171,7 +173,7 @@ fn metadata(text : String) -> Array[Entry] raise Invalid {
       raise Input("章节表第 \{line} 行重叠或倒序")
     }
     last = ratio(z * b.scale.n, b.scale.d)
-    result.push({ title, line, start, })
+    result.push({ title, line, start, end: Some(last), scale: Some(b.scale), })
   }
   result
 }

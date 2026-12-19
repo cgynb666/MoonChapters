@@ -1,5 +1,5 @@
 ///|
-priv struct Time {
+pub struct Time {
   n : BigInt
   d : BigInt
 }
@@ -37,7 +37,7 @@ fn Time::before(self : Time, other : Time) -> Bool {
 }
 
 ///|
-priv suberror Invalid {
+pub(all) suberror Invalid {
   Input(String)
 }
 
