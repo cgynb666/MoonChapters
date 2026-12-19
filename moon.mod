@@ -8,4 +8,4 @@ repository = "https://github.com/cgynb666/MoonChapters"
 
 readme = "README.md"
 
-description = "Compare ordered chapter lists with FFmetadata without editing media."
+description = "Check chapter lists and export precise FFmetadata from a table of contents or audio CUE sheet."

@@ -1,6 +1,6 @@
-# MoonChapters · 发布前章节核对
+# MoonChapters · 发布前章节核对与导出
 
-对照老师写的课程目录和剪辑软件导出的 FFmetadata 章节表，查出漏章、额外章节、时间偏移和需要人工判断的同名章节。只读两个 UTF-8 文本文件，原稿和视频都不会被修改。
+对照老师写的课程目录和剪辑软件导出的 FFmetadata 章节表，查出漏章、额外章节、时间偏移和需要人工判断的同名章节。也可以选定课程目录或音频 CUE 作为来源，导出新的 FFmetadata 章节表。工具只读取 UTF-8 文本，不会打开媒体文件，也不会改写原稿。
 
 ## 快速开始
 
@@ -26,7 +26,36 @@ node chapters.mjs check examples/同名目录.txt examples/同名完整章节.ff
 - 只去掉标题首尾空白。按顺序尽量多地配对同名章，检查每一对能否出现在某个最优结果里。同一位置存在多种配对时列为 AMBIGUOUS。不同位置的候选可能互相制约，不能随意组合。两对确定匹配之间各有一节未配对、显示时间相同，单列为疑似标题冲突。
 - 默认向下取整显示时间，因此 60.4 秒与 01:00 一致。加 `--nearest` 改为最近整秒，半秒向上。JSON 的 `delta_s` 是章节表起点减目录时间，保留整数或精确分数。负数表示提前。即使显示相符，原始差值也照常提供。
 - `unmatched_toc` 和 `unmatched_ff` 分别为总章数减最多配对数，含疑似标题冲突及尚不确定是哪一章的缺口。只有可以定位的缺章与多余章才分别进入 `missing` 和 `extra`。
-- 每份最多 2000 章，两份章数乘积最多 100 万，候选最多 2 万对。时间输入分量限定在非负有符号 64 位范围，内部运算使用大整数分数。该工具无法检查视频中的实际讲课内容。当前没有写回、CUE 导入和导出功能。
+- 每份最多 2000 章，两份章数乘积最多 100 万，候选最多 2 万对。时间输入分量限定在非负有符号 64 位范围，内部运算使用大整数分数。该工具无法检查视频中的实际讲课内容。
+
+## 导出章节表
+
+先确定哪份原稿可信。下列命令各自创建一个文件，输出路径已存在时会失败。不会根据核对结果自动补章、改标题或合并有歧义的匹配。
+
+```powershell
+node chapters.mjs export toc examples/课程目录.txt 目录导出.ffmeta --seconds 210
+node chapters.mjs check examples/课程目录.txt 目录导出.ffmeta
+node chapters.mjs export cue examples/两段课程.cue 分轨导出.ffmeta --frames 76,149
+```
+
+- 目录导出需要明确的总秒数（整数）。末章结束于总时长，其余章节结束于下一章起点。上例导出后再核对，四节都应正常。
+- 音频 CUE 按每秒 75 帧计算。`--frames` 依次填写每个 FILE 的时长，单位是帧，与曲目数量无关。示例的第二章始于 76/75 秒，结束于 225/75 秒。结果可与 [预期.ffmeta](examples/预期.ffmeta) 对照。
+- 只支持大写指令、递增的 AUDIO 曲号、每轨 TITLE 和 INDEX 01，可选 INDEX 00。章节分界采用 INDEX 01，保留 INDEX 00 供查询。遇到 PREGAP、POSTGAP、其他索引或数据轨会报错。文件名仅作标签，时长由使用者提供。
+- 导出只包含章节标题和时间，不保留全局标签、流标签、专辑、作者、注释或其他附加字段。标题内的等号、分号、井号、反斜杠和换行按 [FFmpeg 规范](https://ffmpeg.org/ffmpeg-formats.html#Metadata-1) 转义。FFmpeg 9.0.1 可能把以反斜杠结尾的标题与下一行合并，遇到这种标题会停止导出并标明行号。
+
+## 在 MoonBit 中调用
+
+[公开接口](pkg.generated.mbti) 提供类型化结果。`Entry.start` 和 `Entry.end` 用约分后的分数秒表示，`scale` 表示一个时间刻度的秒数。目录尚未指定结束时间时，`end` 为 `None`。以下用法见 [公共接口测试](api_test.mbt)。
+
+```moonbit
+let toc = @moonchapters.parse_toc("00:00 开场\n01:00 例题")
+let text = @moonchapters.render_ffmeta(toc, total_seconds=120N)
+let chapters = @moonchapters.parse_ffmeta(text)
+let report = @moonchapters.align(toc, chapters, false)
+println(@moonchapters.render_report(report))
+```
+
+`align` 左侧需要整秒目录，第三个参数控制就近舍入。解析、核对与导出发生输入错误时抛出 `Invalid`。`parse_cue` 返回文件内帧位置，`cue_timeline` 接受各文件时长组成的数组。传入 `[Some(76N), None]` 时第二段起点已知，末章终点未知。传入 `[None, Some(149N)]` 时第二段的全局起点也未知。`cue_chapters` 只在边界完整时返回可导出的章节。参见 [时间轴测试](timeline_test.mbt)。
 
 ## 构建和验证
 
@@ -37,7 +66,13 @@ moon check
 moon test --target wasm-gc
 moon test --target js
 moon build --target js --release
-node --test check.test.mjs
+node --test check.test.mjs export.test.mjs
 ```
 
-MoonBit 库入口为 `check_json(toc, ff, nearest)`。解析、时间计算、候选匹配和 JSON 编码都在 MoonBit 中完成。Node.js 负责本地文件读取、命令行参数和报告显示。单元测试覆盖格式和时间边界，集成测试从其他目录读取中文文件，并以穷举配对校验 3844 组短序列的所有候选。
+解析、时间计算、匹配、中文报告与 FFmetadata 导出均在 MoonBit 中完成。Node.js 处理本地文件、参数和退出码。集成测试从其他目录读取中文文件，以穷举配对校验 3844 组短序列的所有候选，并检查导出失败时不会覆盖文件。
+
+可选的独立验证使用 Python 3、FFmpeg 和 ffprobe。先完成 JS 构建，再运行 `python verify_ffmpeg.py`。脚本在临时目录生成三秒静音，检查实际导出的章节表和封装后的 M4B、MKA。原始文件要求精确的 1/75 秒时间基和整数帧。封装后按各自刻度检查，刻度不得粗于 1 毫秒，误差不得超过半个刻度。日常运行无需这些验证工具。
+
+## 许可
+
+[MIT](LICENSE)。使用或分发时请保留版权和许可声明。
