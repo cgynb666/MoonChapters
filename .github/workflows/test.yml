@@ -1,0 +1,36 @@
+name: Test MoonChapters
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install MoonBit
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Check and test the library
+        run: |
+          moon version
+          moon check
+          moon test --target wasm-gc
+          moon test --target js
+      - name: Build and test the CLI
+        run: |
+          moon build --target js --release
+          node --test check.test.mjs export.test.mjs
+      - name: Read exported chapters with FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python3 verify_ffmpeg.py
