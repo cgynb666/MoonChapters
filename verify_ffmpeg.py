@@ -29,4 +29,14 @@ with TemporaryDirectory() as tmp:
             for field, expected in (("start", start), ("end", end)):
                 assert abs(ch[field] * unit - Fraction(expected, 75)) <= Fraction(1, 10**9), (target.name, ch, field)
         data[target.name] = chapters
+    toc = root / "toc.txt"
+    tricky = root / "escapes.ffmeta"
+    title = "例题\\路径#1=A;B"
+    toc.write_text("00:00 " + title + "\n00:01 第二章\n", encoding="utf-8")
+    run("node", str(repo / "chapters.mjs"), "export", "toc", str(toc),
+        str(tricky), "--seconds", "2")
+    rows = json.loads(run("ffprobe", "-v", "error", "-show_chapters",
+                          "-of", "json", str(tricky)))["chapters"]
+    assert [row["tags"]["title"] for row in rows] == [title, "第二章"], rows
+    data[tricky.name] = rows
     print(json.dumps(data, ensure_ascii=True, indent=2))

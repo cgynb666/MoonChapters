@@ -58,6 +58,13 @@ pub fn render_ffmeta(
     }
     let a = ticks(x.start, scale, x.line)
     let z = ticks(stop, scale, x.line)
+    // FFmpeg 9.0.1 treats even a doubled trailing backslash as a
+    // continuation and may consume the following [CHAPTER] header.
+    guard !x.title.has_suffix("\\") else {
+      raise Input(
+        "第 \{x.line} 行标题以反斜杠结尾，FFmpeg 可能吞掉下一章，请修改标题后再导出",
+      )
+    }
     let title = escape_title(x.title)
     buf.write_string(
       "[CHAPTER]\nTIMEBASE=\{scale.n}/\{scale.d}\nSTART=\{a}\nEND=\{z}\ntitle=\{title}\n",

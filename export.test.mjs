@@ -56,3 +56,13 @@ test('同一输入输出路径不能改写原稿', t=>{
   run(2,'export','toc',file,file,'--seconds','1')
   assert.equal(readFileSync(file,'utf8'),'00:00 一章')
 })
+
+test('阻止 FFmpeg 将下一章误读为行尾反斜杠的续行',t=>{
+  const {file,run} = sandbox(t)
+  const input = file+'.txt'
+  for (const suffix of ['\\','\\\\']) {
+    writeFileSync(input,'00:00 第一章'+suffix+'\n00:01 第二章')
+    assert.match(run(2,'export','toc',input,file,'--seconds','2'),/第 1 行标题以反斜杠结尾/)
+    assert.equal(existsSync(file),false)
+  }
+})
