@@ -13,6 +13,10 @@ pub fn check_json(String, String, Bool) -> String
 
 pub fn check_text(String, String, Bool) -> String
 
+pub fn cue_chapters(Array[Track], Array[@bigint.BigInt?]) -> Array[Entry] raise Invalid
+
+pub fn cue_timeline(Array[Track], Array[@bigint.BigInt?]) -> Array[CuePosition] raise Invalid
+
 pub fn parse_cue(String) -> Array[Track] raise Invalid
 
 pub fn parse_ffmeta(String) -> Array[Entry] raise Invalid
@@ -41,6 +45,12 @@ pub struct Candidate {
 pub struct Conflict {
   toc : Item
   ff : Item
+}
+
+pub struct CuePosition {
+  track : Track
+  start_frame : @bigint.BigInt?
+  end_frame : @bigint.BigInt?
 }
 
 pub struct Entry {
