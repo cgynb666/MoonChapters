@@ -4,7 +4,7 @@
 
 ## 快速开始
 
-本机已在项目内编译。进入本目录后，用 Node.js 24 运行下列命令。新检出的仓库请先看下方构建步骤。
+在项目根目录运行 `moon build --target js --release`，再用 Node.js 24 运行下列命令。Windows 也可使用下方的一键验证脚本。
 
 ```powershell
 node chapters.mjs check examples/课程目录.txt examples/发布前章节表.ffmeta
@@ -30,7 +30,7 @@ node chapters.mjs check examples/同名目录.txt examples/同名完整章节.ff
 
 ## 构建和验证
 
-本机在项目的 `.tools/sdk` 使用 MoonBit CLI 0.1.20261207。Windows 运行 `.\verify.cmd` 会自动使用该工具链，其他机器需预装兼容版 MoonBit 和 Node.js 24。没有 npm 包依赖。下列命令可在已有工具链的终端逐条运行。
+开发和测试使用 MoonBit CLI 0.1.20261207。Windows 运行 `.\verify.cmd` 优先使用本地 `.tools/sdk`，找不到时使用 PATH 里的工具链，其他机器需预装兼容版 MoonBit 和 Node.js 24。没有 npm 包依赖。下列命令可在已有工具链的终端逐条运行。
 
 ```powershell
 moon check

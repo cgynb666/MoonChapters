@@ -1,5 +1,5 @@
 import {
-  "local/moonchapters",
+  "cgynb666/moonchapters",
 }
 
 pkgtype(kind: "foreign_library")
