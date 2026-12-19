@@ -168,7 +168,7 @@ function run(event) {
       if (new Blob([value]).size>limit) throw Error('每份文本最多 2 MiB，请拆分后重试。')
     }
     if (!checking && !duration.value.trim())
-      throw Error(mode==='cue'?'请按 FILE 顺序填写每个文件的帧数。':'请填写实际总时长（整数秒）。')
+      throw Error(mode==='cue'?'请按 FILE 顺序填写每个文件的帧数。':'请填写实际总时长（整数秒、MM:SS 或 HH:MM:SS）。')
     const r = JSON.parse(checking ? check_json(left.value,right.value,round.value==='nearest') :
       export_json(mode,left.value,duration.value.trim().replace(/\s*[,，]\s*/g,',')))
     if (r.error) throw Error(r.error)
@@ -212,9 +212,8 @@ function setMode(next) {
   $('#left-label').textContent = cue?'CUE 分轨表':'文本目录'
   $('#left-ext').textContent = cue?'.cue':'.txt'
   $('#right-label').textContent = checking?'FFmetadata 章节表':'FFmetadata 预览'
-  $('#duration span').textContent = cue?'各文件帧数（75 帧/秒）':'总时长（秒）'
-  duration.placeholder = cue?'例如 76,149':'例如 210'
-  duration.inputMode = cue?'text':'numeric'
+  $('#duration span').textContent = cue?'各文件帧数（75 帧/秒）':'总时长'
+  duration.placeholder = cue?'例如 76,149':'210 或 03:30'
   $('#run span').textContent = checking?'开始核对':'生成章节表'
   $('#result-title').textContent = checking?'核对结果':'转换结果'
   $('#download span').textContent = checking?'下载 JSON':'下载 .ffmeta'
@@ -232,6 +231,7 @@ function setMode(next) {
 }
 function edit(el) {
   invalidate()
+  if (mode!=='check' && el===left && !state.custom) duration.value = ''
   state.left = left.value
   state.custom = true
   if (mode==='check') {

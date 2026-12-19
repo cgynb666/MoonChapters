@@ -86,7 +86,7 @@
     <label id="rounding">时间取整
       <select id="round"><option value="floor">向下取整</option><option value="nearest">四舍五入</option></select>
     </label>
-    <label id="duration" hidden><span>总时长（秒）</span><input type="text" id="length" inputmode="numeric" maxlength="50000"></label>
+    <label id="duration" hidden><span>总时长</span><input type="text" id="length" maxlength="50000"></label>
     <div class="private"><i data-i="shield"></i>仅在本地处理，文件不会上传</div>
     <button id="run" class="primary"><i data-i="play"></i><span>开始核对</span></button>
   </div>
@@ -113,7 +113,7 @@
     <h3>怎样理解同名歧义？</h3>
     <p>按标题和先后顺序尽可能多地配对。若同一位置有多种最优选择，工具会列出候选。请对照内容人工确认，候选之间可能相互制约。</p>
     <h3>导出 FFmetadata</h3>
-    <p>切换到「格式转换」，导入目录并填入总秒数，或导入音频 CUE 并依次填写各 FILE 的帧数（每秒 75 帧，英文逗号分隔）。每轨需要 TITLE 和 INDEX 01。仅导出章节标题和时间。</p>
+    <p>切换到「格式转换」，导入目录并填入总时长（整数秒、MM:SS 或 HH:MM:SS），或导入音频 CUE 并依次填写各 FILE 的帧数（每秒 75 帧，英文逗号分隔）。每轨需要 TITLE 和 INDEX 01。仅导出章节标题和时间。</p>
     <p>核对与转换各自保留本次编辑，刷新或关闭页面后清空。切换示例会重载输入，请及时保存修改。</p>
   </div>
 </dialog>

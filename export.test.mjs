@@ -25,7 +25,7 @@ test('两段课程与参考章节表逐字一致，禁止覆盖已存在文件',
   const {file,run} = sandbox(t)
   const args = ['export','cue',fixture('两段课程.cue'),file,'--frames']
   run(0,...args,'76,149')
-  run(2,...args,'100,125')
+  assert.match(run(2,...args,'100,125'),/输出文件已存在，未覆盖/)
   assert.equal(readFileSync(file,'utf8'),readFileSync(fixture('预期.ffmeta'),'utf8').replaceAll('\r\n','\n'))
 })
 
@@ -48,6 +48,30 @@ test('缺少文件时长、越界和参数错误均不生成文件',t=>{
   for (const seconds of ['180','179','1.5','-1']) run(2,'export','toc',fixture('课程目录.txt'),file,'--seconds',seconds)
   run(2,'export','toc',fixture('课程目录.txt'),file,'--frames','200')
   assert.equal(existsSync(file),false)
+})
+
+test('时长与帧数错误应指向参数和具体文件', t=>{
+  const {file,run}=sandbox(t)
+  for (const seconds of ['-1','01:60','1:2:03','9223372036854775807:00:00']) {
+    const msg=run(2,'export','toc',fixture('课程目录.txt'),file,'--seconds',seconds)
+    assert.match(msg,/总时长/)
+    assert.doesNotMatch(msg,/第 1 行/)
+  }
+  for (const [frames,index] of [[',300',1],['76,',2],['76,-1',2]]) {
+    const msg=run(2,'export','cue',fixture('两段课程.cue'),file,'--frames',frames)
+    assert.ok(msg.includes('第 '+index+' 个 FILE'),msg)
+    assert.doesNotMatch(msg,/第 1 行/)
+  }
+  assert.equal(existsSync(file),false)
+})
+
+test('总时长可按分钟或小时输入',t=>{
+  const {file,run}=sandbox(t)
+  for (const [time,seconds] of [['03:30',210],['01:23:45',5025]]) {
+    const out=file+seconds
+    run(0,'export','toc',fixture('课程目录.txt'),out,'--seconds',time)
+    assert.ok(readFileSync(out,'utf8').includes('END='+seconds+'\n'))
+  }
 })
 
 test('同一输入输出路径不能改写原稿', t=>{

@@ -74,16 +74,36 @@ pub fn render_ffmeta(
 }
 
 ///|
-/// JS bridge. "toc" takes seconds, "cue" takes comma-separated CD frame counts.
+fn duration_seconds(text : String) -> BigInt raise Invalid {
+  let value = if text.contains(":") {
+    clock_value(text[:], "总时长")
+  } else {
+    unsigned_value(text[:], "总时长（秒）")
+  }
+  guard value <= 9223372036854775807N else {
+    raise Input("总时长超出 64 位整数范围")
+  }
+  value
+}
+
+///|
+/// JS bridge. "toc" accepts seconds or a clock, "cue" accepts CD frame counts.
 pub fn export_json(source : String, text : String, duration : String) -> String {
   try {
     let ff = match source {
       "toc" =>
-        render_ffmeta(parse_toc(text), total_seconds=number(duration[:], 1))
+        render_ffmeta(parse_toc(text), total_seconds=duration_seconds(duration))
       "cue" => {
         let lengths : Array[BigInt?] = []
         for part in duration.split(",") {
-          lengths.push(if part == "?" { None } else { Some(number(part, 1)) })
+          let index = lengths.length() + 1
+          lengths.push(
+            if part == "?" {
+              None
+            } else {
+              Some(unsigned_value(part, "第 \{index} 个 FILE 的帧数"))
+            },
+          )
         }
         render_ffmeta(cue_chapters(parse_cue(text), lengths))
       }

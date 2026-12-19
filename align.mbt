@@ -109,7 +109,7 @@ pub fn align(
   let seen_b = Array::make(b.length(), false)
   let groups = []
   let title_conflicts = []
-  for r, pairs in ranks {
+  for pairs in ranks {
     pairs.rev_in_place()
     let candidates = []
     for pair in pairs {
@@ -132,15 +132,27 @@ pub fn align(
       "SHIFT"
     }
     groups.push({ kind, candidates, })
-    if pairs.length() == 1 && r > 0 && ranks[r - 1].length() == 1 {
-      let (p, q) = ranks[r - 1][0]
-      if i == p + 2 &&
-        j == q + 2 &&
-        a[i - 1].start.n == b[j - 1].start.display(nearest) {
-        seen_a[i - 1] = true
-        seen_b[j - 1] = true
-        title_conflicts.push({ toc: a[i - 1].item(), ff: b[j - 1].item(), })
-      }
+  }
+  // Treat each end of the input as a fixed boundary. Never infer a
+  // rename across an ambiguous match or a gap wider than one on either side.
+  let size = ranks.length()
+  for gap = 0; gap <= size; gap = gap + 1 {
+    if (gap > 0 && ranks[gap - 1].length() != 1) ||
+      (gap < size && ranks[gap].length() != 1) {
+      continue
+    }
+    let (p, q) = if gap == 0 { (-1, -1) } else { ranks[gap - 1][0] }
+    let (i, j) = if gap == size {
+      (a.length(), b.length())
+    } else {
+      ranks[gap][0]
+    }
+    if i == p + 2 &&
+      j == q + 2 &&
+      a[i - 1].start.n == b[j - 1].start.display(nearest) {
+      seen_a[i - 1] = true
+      seen_b[j - 1] = true
+      title_conflicts.push({ toc: a[i - 1].item(), ff: b[j - 1].item(), })
     }
   }
   let missing = []

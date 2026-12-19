@@ -43,35 +43,45 @@ pub(all) suberror Invalid {
 
 ///|
 fn number(text : StringView, line : Int32) -> BigInt raise Invalid {
+  unsigned_value(text, "第 \{line} 行")
+}
+
+///|
+fn unsigned_value(text : StringView, context : String) -> BigInt raise Invalid {
   let value = text.to_owned()
   guard !value.is_empty() &&
     value.length() <= 19 &&
     value.all(fn(c) { c >= '0' && c <= '9' }) else {
-    raise Input("第 \{line} 行需要非负十进制整数")
+    raise Input("\{context}需要非负十进制整数")
   }
   let num = @string.parse_bigint(text, radix=10) catch {
-    _ => raise Input("第 \{line} 行整数格式错误")
+    _ => raise Input("\{context}整数格式错误")
   }
   guard num <= 9223372036854775807N else {
-    raise Input("第 \{line} 行超出 64 位整数范围")
+    raise Input("\{context}超出 64 位整数范围")
   }
   num
 }
 
 ///|
 fn clock(stamp : StringView, line : Int32) -> BigInt raise Invalid {
+  clock_value(stamp, "目录第 \{line} 行")
+}
+
+///|
+fn clock_value(stamp : StringView, context : String) -> BigInt raise Invalid {
   let parts = stamp.split(":").collect()
   let (hours, mins, secs) = match parts {
     [mm, ss] => (0N, mm, ss)
-    [hh, mm, ss] => (number(hh, line), mm, ss)
-    _ => raise Input("目录第 \{line} 行时间格式错误")
+    [hh, mm, ss] => (unsigned_value(hh, context), mm, ss)
+    _ => raise Input("\{context}时间格式错误")
   }
-  let m = number(mins, line)
-  let s = number(secs, line)
+  let m = unsigned_value(mins, context)
+  let s = unsigned_value(secs, context)
   guard secs.length() == 2 &&
     s < 60N &&
     (parts.length() == 2 || (mins.length() == 2 && m < 60N)) else {
-    raise Input("目录第 \{line} 行分秒越界或位数错误")
+    raise Input("\{context}分秒越界或位数错误")
   }
   hours * 3600N + m * 60N + s
 }

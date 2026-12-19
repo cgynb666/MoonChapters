@@ -74,3 +74,36 @@ test "crossed titles never become arbitrary matches" {
   assert_true(r.groups.length() == 1 && r.groups[0].candidates.length() == 2)
   assert_true(r.groups[0].kind == "AMBIGUOUS")
 }
+
+///|
+test "a single unmatched title at either edge is a possible rename" {
+  let r = align(
+    parse_toc("00:00 A\n00:01 B\n00:02 C"),
+    parse_toc("00:00 D\n00:01 B\n00:02 E"),
+    false,
+  )
+  assert_true(
+    r.title_conflicts.length() == 2 &&
+    r.missing.is_empty() &&
+    r.extra.is_empty(),
+  )
+  assert_true(
+    r.title_conflicts[0].toc.title == "A" &&
+    r.title_conflicts[1].ff.title == "E",
+  )
+  assert_true(r.unmatched_toc == 2 && r.unmatched_ff == 2)
+  let a = parse_toc("00:01 A")
+  let b = parse_ffmeta(
+    ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/2\nSTART=3\nEND=5\ntitle=X",
+  )
+  assert_true(align(a, b, false).title_conflicts.length() == 1)
+  assert_true(align(a, b, true).title_conflicts.is_empty())
+}
+
+///|
+test "avoid claiming a rename beside an ambiguous anchor or a wider gap" {
+  let a = parse_toc("00:00 A\n00:01 B\n00:02 B")
+  for other in ["00:00 X\n00:01 B", "00:00 X\n00:01 Y\n00:02 Z"] {
+    assert_true(align(a, parse_toc(other), false).title_conflicts.is_empty())
+  }
+}

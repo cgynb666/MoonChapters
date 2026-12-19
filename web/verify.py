@@ -66,6 +66,17 @@ def exercise(page):
     page.click('[data-mode=export]')
     assert right.get_attribute('readonly') is not None
     assert downloaded(page).count('[CHAPTER]') == 4
+    left.fill('00:00 介绍\n00:15 结语')
+    assert page.input_value('#length') == '', '目录仍在沿用示例时长'
+    page.click('#run')
+    assert page.is_disabled('#download') and not right.input_value()
+    page.fill('#length','00:30')
+    left.fill('00:00 引言\n00:15 结语')
+    assert page.input_value('#length') == '00:30'
+    page.click('#run')
+    assert 'END=30\n' in downloaded(page)
+    page.once('dialog', lambda dialog: dialog.accept())
+    page.click('#reset')
     page.fill('#length','180')
     assert not right.input_value() and page.is_disabled('#download')
     page.click('#run')
@@ -75,6 +86,13 @@ def exercise(page):
     assert 'END=230' in downloaded(page)
     page.click('[data-source=cue]')
     assert downloaded(page).strip() == sample('预期.ffmeta').strip()
+    left.fill(sample('两段课程.cue').replace('课程','章节') + '\n')
+    assert page.input_value('#length') == '', 'CUE 仍在沿用示例帧数'
+    page.fill('#length','76,')
+    page.click('#run')
+    expect(page.locator('#message')).to_contain_text('第 2 个 FILE')
+    assert page.is_disabled('#download')
+    left.fill(sample('两段课程.cue'))
     page.fill('#length','76， 149')
     page.click('#run')
     assert right.input_value().strip() == sample('预期.ffmeta').strip()
