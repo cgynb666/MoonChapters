@@ -9,5 +9,5 @@ moon check || exit /b 1
 moon test --target wasm-gc || exit /b 1
 moon test --target js || exit /b 1
 moon build --target js --release || exit /b 1
-node --test check.test.mjs || exit /b 1
+node --test check.test.mjs export.test.mjs || exit /b 1
 exit /b 0

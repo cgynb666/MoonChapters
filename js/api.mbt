@@ -9,3 +9,9 @@ pub fn check_json(toc : String, ff : String, nearest : Bool) -> String {
 pub fn check_text(toc : String, ff : String, nearest : Bool) -> String {
   @moonchapters.check_text(toc, ff, nearest)
 }
+
+///|
+#export_name("export_json")
+pub fn export_json(source : String, text : String, duration : String) -> String {
+  @moonchapters.export_json(source, text, duration)
+}

@@ -65,3 +65,29 @@ pub fn render_ffmeta(
   }
   buf.to_string()
 }
+
+///|
+/// JS bridge. "toc" takes seconds, "cue" takes comma-separated CD frame counts.
+pub fn export_json(source : String, text : String, duration : String) -> String {
+  try {
+    let ff = match source {
+      "toc" =>
+        render_ffmeta(parse_toc(text), total_seconds=number(duration[:], 1))
+      "cue" => {
+        let lengths : Array[BigInt?] = []
+        for part in duration.split(",") {
+          lengths.push(if part == "?" { None } else { Some(number(part, 1)) })
+        }
+        render_ffmeta(cue_chapters(parse_cue(text), lengths))
+      }
+      _ => raise Input("来源需要 toc 或 cue")
+    }
+    let result : Json = { "text": @json.ToJson::to_json(ff) }
+    result.stringify()
+  } catch {
+    Input(msg) => {
+      let failure : Json = { "error": @json.ToJson::to_json(msg) }
+      failure.stringify()
+    }
+  }
+}

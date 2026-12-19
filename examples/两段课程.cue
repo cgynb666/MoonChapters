@@ -1,0 +1,9 @@
+TITLE "课程示例"
+FILE "A.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "开场"
+    INDEX 01 00:00:00
+FILE "B.wav" WAVE
+  TRACK 02 AUDIO
+    TITLE "例题#1=A;B"
+    INDEX 01 00:00:00
