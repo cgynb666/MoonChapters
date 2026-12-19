@@ -13,6 +13,8 @@ pub fn check_json(String, String, Bool) -> String
 
 pub fn check_text(String, String, Bool) -> String
 
+pub fn parse_cue(String) -> Array[Track] raise Invalid
+
 pub fn parse_ffmeta(String) -> Array[Entry] raise Invalid
 
 pub fn parse_toc(String) -> Array[Entry] raise Invalid
@@ -74,6 +76,16 @@ pub struct Report {
 pub struct Time {
   n : @bigint.BigInt
   d : @bigint.BigInt
+}
+
+pub struct Track {
+  file : String
+  file_index : Int32
+  line : Int32
+  track : Int32
+  title : String
+  index00 : @bigint.BigInt?
+  index01 : @bigint.BigInt
 }
 
 // Type aliases
