@@ -47,7 +47,8 @@ h2{font-size:16px;line-height:1.5;font-weight:650}
 .tile{background:#eaf1ff;color:#4166f6;border-radius:8px;width:31px;height:31px}
 .violet{background:#f1ebff;color:#8852e8}
 .bar small{font:12px/1.6 Consolas,monospace;background:#f2f5fa;border-radius:5px;color:#687691;padding:0 6px}
-.bar button{margin-left:auto;border:1px solid var(--border);font-size:13px;line-height:20px;padding:5px 11px;border-radius:7px}
+.bar>button,.report-actions{margin-left:auto}
+.bar button{border:1px solid var(--border);font-size:13px;line-height:20px;padding:5px 11px;border-radius:7px}
 .code{height:241px;position:relative;--gutter:49px;--pad:15px;--line:25px;font:14px/var(--line) Consolas,"Liberation Mono","Microsoft YaHei",monospace;font-variant-ligatures:none;color:#273450}
 .numbers,.code pre,textarea{position:absolute;inset:0;font:inherit;font-variant-ligatures:none;white-space:pre;tab-size:4;overflow:hidden;letter-spacing:0;padding:var(--pad) 16px;line-height:var(--line);border:0}
 .numbers{width:var(--gutter);background:#fafbfe;text-align:right;padding-inline:0 14px;border-right:1px solid #eff2f8;color:#9ba9bf;font-size:13px;user-select:none}
@@ -70,6 +71,7 @@ textarea::placeholder{color:#929fb6;-webkit-text-fill-color:#929fb6}
 .primary:enabled:hover{color:white;background:#324bdc;box-shadow:0 4px 14px #3853ee42}
 #message:not(:empty){color:#94391e;border:1px solid #f7d7c4;background:#fff7ee;padding:12px 18px;border-radius:10px;margin:0 0 18px;overflow-wrap:anywhere}
 #report .bar{height:auto;min-height:62px;flex-wrap:wrap;padding-block:13px}
+.report-actions{display:flex;gap:inherit;flex-wrap:wrap;justify-content:flex-end}
 .result-icon{color:var(--blue)}
 .result-icon svg{width:21px;height:21px}
 #counts{gap:8px;margin-left:8px;flex-wrap:wrap}

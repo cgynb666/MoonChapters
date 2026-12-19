@@ -18,6 +18,24 @@ def downloaded(page):
     return action.value.path().read_text(encoding='utf-8')
 
 
+def check_report_actions(page, width, mode):
+    bar = page.locator('#report .bar')
+    right, gap = bar.evaluate("""el => {
+        const style = getComputedStyle(el)
+        return [el.getBoundingClientRect().right - parseFloat(style.paddingRight),
+                parseFloat(style.columnGap)]
+    }""")
+    download = page.locator('#download').bounding_box()
+    assert abs(download['x'] + download['width'] - right) < 1, (width, mode, download)
+    export = page.locator('#to-export').bounding_box()
+    if mode == 'check':
+        assert export and abs(export['y'] - download['y']) < 1, (width, export, download)
+        actual = download['x'] - export['x'] - export['width']
+        assert abs(actual - gap) < 1, (width, actual, gap)
+    else:
+        assert export is None, (width, mode)
+
+
 def exercise(page):
     errors, requests = [], []
     page.on('pageerror', lambda err: errors.append(str(err)[:120]))
@@ -123,11 +141,12 @@ def exercise(page):
     assert page.is_disabled('#download') and page.is_hidden('#to-export')
     page.click('[data-mode=check]')
     page.click('#reset')
-    for width in (320, 390, 720, 768, 1024, 1440):
+    for width in (1280, 1440, 1024, 768, 721, 720, 390, 375, 320):
         page.set_viewport_size({'width':width, 'height':850})
         for mode in ('export','check'):
             page.click('[data-mode='+mode+']')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,mode)
+            check_report_actions(page, width, mode)
     assert not errors, errors
     assert set(requests) == {'document'}, requests
     print('Passed browser checks for reports, line links, imports, errors, exports, layout and network isolation.')
