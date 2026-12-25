@@ -81,6 +81,19 @@ def verify(root):
             '1', '-c:v', 'copy', '-movflags', flags, target)
         expect_file(target, 15-cut, end-(15-cut))
 
+    # Keep chapters when B-frame offsets prevent verifying the presentation end.
+    bframes = root / 'reordered.mp4'
+    meta.write_text(';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1\nSTART=0\nEND=5\ntitle=Intro\n'
+                    '[CHAPTER]\nTIMEBASE=1/1\nSTART=5\nEND=15\ntitle=End\n', encoding='utf-8')
+    run(*FF, '-f', 'lavfi', '-i', 'color=s=160x90:r=25:d=10',
+        '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono:d=10', '-i', meta,
+        '-map', '0:v', '-map', '1:a', '-map_chapters', '2',
+        '-c:v', 'libx264', '-bf', '2', '-c:a', 'aac', bframes)
+    reordered = probe(bframes)
+    assert reordered.get('source') == 'quicktime', reordered
+    assert Fraction(reordered['chapters'][-1]['end']) == 15, reordered
+    assert reordered['playback'] is None and reordered['tail_delta'] is None, reordered
+
     audio = root / 'chapter.m4b'
     meta.write_text(';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/75\nSTART=0\nEND=76\ntitle=开场\n'
                     '[CHAPTER]\nTIMEBASE=1/75\nSTART=76\nEND=225\ntitle=例题\\#1\\=A\\;B\n',
@@ -122,6 +135,43 @@ def verify(root):
 
     nero = variant('nero', replace(b'chap', lambda b: (b'free', b)))
     assert nero.get('source') == 'nero-only' and not nero['chapters'], nero
+    for payload in (b'\x01'+bytes(8)+b'GARBAGE', bytes(4)+number(2)+bytes(20)):
+        def malformed(kind, body):
+            if kind == b'chap':
+                return b'free', body
+            if kind == b'chpl':
+                return kind, payload
+            return kind, body
+        bad = variant('nero-extra', malformed)
+        assert 'Nero' in bad.get('error', '') and 'source' not in bad, bad
+
+    terminated = variant('terminated', replace(b'udta', lambda b: (b'udta', b+bytes(4))))
+    assert terminated.get('chapters') == result['chapters'], terminated
+
+    # Re-encode 32-bit times with version 1 fields. moov follows mdat.
+    def version_one(kind, body):
+        if kind not in (b'mvhd', b'tkhd', b'mdhd', b'elst') or body[0] != 0:
+            return kind, body
+        v1 = b'\x01'+body[1:4]
+        if kind == b'elst':
+            assert body[4:8] == number(1)
+            return kind, v1+body[4:8]+bytes(4)+body[8:12]+bytes(4)+body[12:]
+        pos = 20 if kind == b'tkhd' else 16
+        return kind, v1+bytes(4)+body[4:8]+bytes(4)+body[8:pos]+bytes(4)+body[pos:]
+
+    wide = variant('time64', version_one)
+    for key in ('source', 'chapters', 'playback', 'tail_delta'):
+        assert wide.get(key) == result[key], wide
+
+    def subtitle(kind, body):
+        if kind == b'hdlr' and body[8:12] == b'text':
+            return kind, body[:8]+b'sbtl'+body[12:]
+        if kind == b'stsd' and body[12:16] == b'text':
+            return kind, body[:12]+b'tx3g'+body[16:]
+        return kind, body
+
+    unsupported = variant('subtitle', subtitle)
+    assert 'tx3g' in unsupported.get('error', ''), unsupported
     conflict = variant('conflict', replace(b'chpl', lambda b: (b'chpl', b[:-1]+b'X')))
     assert conflict.get('source') == 'conflict' and not conflict['chapters'], conflict
 

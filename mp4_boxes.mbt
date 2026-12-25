@@ -51,10 +51,15 @@ priv struct MpBoxes {
 }
 
 ///|
-fn mp_boxes(b : BytesView) -> MpBoxes raise Invalid {
+fn mp_boxes(b : BytesView, udta~ : Bool = false) -> MpBoxes raise Invalid {
   let items = []
   let mut at = 0
   while at < b.length() {
+    // A QuickTime user-data list may end with a zero word between atoms.
+    // Never strip zeroes from the payload of the final child.
+    if udta && b.length() - at == 4 && mp_num(b, at, 4) == 0L {
+      break
+    }
     guard items.length() < 1024 else { raise Input("MP4 子盒过多") }
     let (name, header, len) = mp_header(b[at:], (b.length() - at).to_int64())
     let end = at + len.to_int()

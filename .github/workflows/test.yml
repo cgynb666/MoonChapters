@@ -28,7 +28,7 @@ jobs:
       - name: Build and test the CLI
         run: |
           moon build --target js --release
-          node --test check.test.mjs export.test.mjs
+          node --test check.test.mjs export.test.mjs probe_js/bridge.test.mjs
       - name: Read exported chapters with FFmpeg
         run: |
           sudo apt-get update -qq

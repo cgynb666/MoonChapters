@@ -161,5 +161,8 @@ fn mp_nero(b : BytesView) -> Array[(BigInt, String)] raise Invalid {
     result.push((BigInt::from_int64(t), mp_title(b[p:p + len])))
     p += len
   }
+  guard p == b.length() else {
+    raise Input("Nero 章节盒存在未解析数据")
+  }
   result
 }

@@ -91,7 +91,7 @@ moon check
 moon test --target wasm-gc
 moon test --target js
 moon build --target js --release
-node --test check.test.mjs export.test.mjs
+node --test check.test.mjs export.test.mjs probe_js/bridge.test.mjs
 ```
 
 解析、时间计算、匹配、中文报告与 FFmetadata 导出均在 MoonBit 中完成。Node.js 处理本地文件、参数和退出码。集成测试从其他目录读取中文文件，以穷举配对校验 3844 组短序列的所有候选，并检查导出失败时不会覆盖文件。
@@ -100,7 +100,7 @@ node --test check.test.mjs export.test.mjs
 
 ## 实验性 MP4/M4B 只读接口
 
-本分支提供 MoonBit 核心接口，尚未接入网页或 `chapters.mjs`，已发布的 0.1.0 也不含此接口。要在源码目录复测，先执行 `moon build --target js --release`，再运行 `python verify_mp4.py`。测试需要带 libx264 的 FFmpeg 和 ffprobe，会在临时目录生成样例。也可运行 `node probe_js/read.mjs "成片.m4b"` 查看本地文件的测试输出。这个测试工具会打印章节标题，请勿公开私人素材的输出。
+源码提供 MoonBit 核心接口，尚未接入网页或 `chapters.mjs`，已发布的 0.1.0 也不含此接口。要在源码目录复测，先执行 `moon build --target js --release`，再运行 `python verify_mp4.py`。测试需要带 libx264 的 FFmpeg 和 ffprobe，会在临时目录生成样例。也可运行 `node probe_js/read.mjs "成片.m4b"` 查看本地文件的测试输出。这个测试工具会打印章节标题，请勿公开私人素材的输出。
 
 宿主为每个文件创建一个 `Mp4Probe::new(size)`，循环调用 `request()`。若返回区间，精确读取从 `offset` 开始的 `length` 个字节并调用 `feed(offset, bytes)`。返回空时调用 `finish()`。换文件时丢弃旧实例。短读、越界、无法映射的章节编辑和不支持的封装会抛出 `Invalid::Input`。核心不打开文件、不联网，读取整个受限的 moov 和定位到的章节样本，跳过其余媒体负载。
 
@@ -113,7 +113,9 @@ node --test check.test.mjs export.test.mjs
 
 `playback` 根据启用的音视频轨展示时长、原始时长和单段正常速度编辑表交叉核对。遇到复杂编辑或多轨时长不一致时返回未知。顶层时长可能被章节轨拉长，原始媒体时长可能包含裁剪前的素材。`tail_delta` 是末章终点减播放时长的精确秒数。正数表示越界，负数表示留白，缺少可靠依据时返回未知。结果只描述元数据，不判断内容是否缺失。
 
-范围限非分片、具有 ftyp 和本地 mdat 的文件，需由启用的音视频轨通过 chap 引用 UTF-8 text 章节轨。支持 stco、co64、普通和扩展盒长度。最多 64 条轨道、每层 1024 个盒、2000 章、32 MiB 的 moov、2 MiB 的章节样本。测试中的大文件含人工填充，只用于检查读取量。
+部分带 B 帧的视频存在显示顺序偏移。若无法核实编辑表中的时间范围，仍可读取章节，但 `playback` 和 `tail_delta` 为空，表示尚未核对末尾。此时请单独确认成片时长。
+
+范围限非分片、具有 ftyp 和本地 mdat 的文件，需由启用的音视频轨通过 chap 引用 UTF-8 text 章节轨。遇到未启用轨或非音视频轨上的章节引用、sbtl/tx3g 章节轨、Nero 章节盒的未解析尾部数据时，接口会明确报错。支持 stco、co64、普通和扩展盒长度。最多 64 条轨道、每层 1024 个盒、2000 章、32 MiB 的 moov、2 MiB 的章节样本。测试中的大文件含人工填充，只用于检查读取量。
 
 ## 许可
 

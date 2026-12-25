@@ -58,6 +58,11 @@ fn mp_plan(
     }
     tracks.push(track)
     if !track.enabled || (track.kind != "vide" && track.kind != "soun") {
+      guard track.refs is None else {
+        raise Input(
+          "不支持位于未启用轨或非音视频轨的 MP4 章节引用",
+        )
+      }
       continue
     }
     active = true
@@ -89,17 +94,21 @@ fn mp_plan(
   }
   let mut nero = None
   if movie.optional("udta") is Some(u) &&
-    mp_boxes(u).optional("chpl") is Some(c) {
+    mp_boxes(u, udta=true).optional("chpl") is Some(c) {
     nero = Some(mp_nero(c))
   }
   guard reference is Some(id) else {
     return { playback, nero, samples: [], unit: mp_time(1L, 1L), }
   }
-  guard tracks.search_by(fn(t) { t.id == id }) is Some(index) &&
-    tracks[index].kind == "text" else {
-    raise Input("MP4 章节引用未指向可识别的文本轨")
+  guard tracks.search_by(fn(t) { t.id == id }) is Some(index) else {
+    raise Input("MP4 章节引用指向缺失的轨道")
   }
   let ch = tracks[index]
+  guard ch.kind == "text" else {
+    raise Input(
+      "暂不支持该 MP4 章节轨，仅支持 QuickTime text（不含 sbtl/tx3g）",
+    )
+  }
   guard ch.duration(scale, true) is Some(_) else {
     raise Input("无法确定 MP4 章节编辑后的时间轴")
   }

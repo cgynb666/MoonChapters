@@ -185,3 +185,83 @@ test "Nero and QuickTime disagreement cannot silently pick titles or times" {
     result.tail_delta is None,
   )
 }
+
+///|
+test "a chapter reference on an unsupported track never looks like an empty movie" {
+  let zero = mp_be(0)
+  let one = mp_be(1)
+  let movie = mp_box(b"mvhd", [zero, zero, zero, mp_be(1000), mp_be(3000)])
+  let active = mp_test_track(1, 1000, 3000, 0, b"")
+  let referenced = mp_test_track(2, 1000, 3000, 0, b"")
+  let refs = mp_box(b"tref", [mp_box(b"chap", [mp_be(2)])])
+  let plain = mp_join([movie, active])
+  let media = [(0L, 32L)]
+  assert_true(mp_plan(plain[:], media).finish([]).source is NoChapters)
+  for (flags, kind) in [(zero, b"vide"), (one, b"meta")] {
+    let tk = mp_box(b"tkhd", [flags, zero, zero, mp_be(3), zero, mp_be(3000)])
+    let time = mp_box(b"mdhd", [zero, zero, zero, mp_be(1000), mp_be(3000)])
+    let handler = mp_box(b"hdlr", [zero, zero, kind])
+    let other = mp_box(b"trak", [tk, refs, mp_box(b"mdia", [time, handler])])
+    let data = mp_join([movie, other, active, referenced])
+    let rejected = try {
+      ignore(mp_plan(data[:], media))
+      false
+    } catch {
+      Input(msg) => msg.contains("章节引用")
+    }
+    assert_true(rejected)
+  }
+}
+
+///|
+test "Nero v0 and v1 consume exactly the declared records" {
+  let record = b"\x00\x00\x00\x00\x00\x00\x00\x00\x01A"
+  let v0 = mp_be(0)
+  let v1 = b"\x01\x00\x00\x00\x00\x00\x00\x00"
+  for header in [v0, v1] {
+    let empty = mp_join([header, b"\x00"])
+    assert_true(mp_nero(empty[:]).is_empty())
+    let valid = mp_join([header, b"\x01", record])
+    assert_true(mp_nero(valid[:]) == [(0N, "A")])
+  }
+  for
+    b in [
+      mp_join([v1, b"\x00GARBAGE"]),
+      mp_join([v0, mp_be(2), record, record]),
+      mp_join([v0, b"\x01", record, b"\x00"]),
+    ] {
+    let rejected = try {
+      ignore(mp_nero(b[:]))
+      false
+    } catch {
+      Input(msg) => msg.contains("Nero")
+    }
+    assert_true(rejected)
+  }
+}
+
+///|
+test "only udta may end in a four-byte zero terminator at a box boundary" {
+  let movie = mp_test_moov(10L, 0)
+  let media = [(0L, 100L)]
+  let meta = mp_box(b"meta", [mp_be(0)])
+  for suffix in [b"", mp_be(0)] {
+    let data = mp_join([movie, mp_box(b"udta", [meta, suffix])])
+    assert_true(mp_plan(data[:], media).samples.length() == 2)
+  }
+  for
+    suffix in [
+      mp_be(0),
+      mp_box(b"udta", [mp_be(1)]),
+      mp_box(b"udta", [b"\x00\x00\x00"]),
+    ] {
+    let data = mp_join([movie, suffix])
+    let ok = try {
+      ignore(mp_plan(data[:], media))
+      true
+    } catch {
+      Input(_) => false
+    }
+    assert_false(ok)
+  }
+}
