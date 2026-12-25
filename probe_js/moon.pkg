@@ -1,5 +1,6 @@
 import {
   "cgynb666/moonchapters" @mc,
+  "moonbitlang/core/json",
 }
 
 pkgtype(kind: "foreign_library")

@@ -1,5 +1,3 @@
-// Separate test bridge so the existing one-file web build is unchanged.
-
 ///|
 fn stamp(t : @mc.Time?) -> Json {
   match t {
@@ -16,6 +14,16 @@ fn valid_position(n : Double) -> Bool {
 ///|
 #export_name("probe")
 pub fn probe(size : Double) -> (Double, Bytes) -> String {
+  open_media(size, fn(_) { () })
+}
+
+///|
+/// Give the host a reusable matcher only after a complete, unambiguous read.
+/// It captures just the chapter entries, independent of the input file.
+pub fn open_media(
+  size : Double,
+  ready : ((String, Bool) -> String) -> Unit,
+) -> (Double, Bytes) -> String {
   guard valid_position(size) else {
     return fn(_, _) {
       Json::object({ "error": "MP4 文件长度必须为安全整数" }).stringify()
@@ -49,6 +57,18 @@ pub fn probe(size : Double) -> (Double, Bytes) -> String {
         return request.stringify()
       }
       let info = state.finish()
+      if info.source is QuickTime {
+        let entries = info.chapters
+        ready(fn(toc, nearest) {
+          try {
+            let report = @mc.align(@mc.parse_toc(toc), entries, nearest)
+            @json.ToJson::to_json(report).stringify()
+          } catch {
+            @mc.Invalid::Input(message) =>
+              Json::object({ "error": message }).stringify()
+          }
+        })
+      }
       let source = match info.source {
         NoChapters => "none"
         NeroOnly => "nero-only"

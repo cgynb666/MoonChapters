@@ -34,7 +34,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           python3 verify_ffmpeg.py
-          python3 verify_mp4.py
       - name: Build and exercise the offline demo in Chrome
         run: |
           node web/build.mjs
@@ -42,6 +41,8 @@ jobs:
           source "$RUNNER_TEMP/browser-tests/bin/activate"
           python -m pip install playwright==1.61.0
           python web/verify.py
+          # Runs verify_mp4 first and reuses its temporary movies for drag and drop.
+          python -B web/verify_media.py
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'cgynb666/MoonChapters'
         with:

@@ -1,8 +1,10 @@
-import { check_json, export_json } from './core.js'
+import { check_json, export_json, open_media } from './core.js'
+import { readMedia, clock, tailNote } from './media.mjs'
 const fixtures = /*fixtures*/null
 const $ = selector => document.querySelector(selector)
 const all = selector => document.querySelectorAll(selector)
 const icons = {
+  media:'M3 5h13v14H3zM16 10l5-3v10l-5-3',
   compare:'M5 3h5v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5Z',
   convert:'M3 7h17l-4-4M21 17H4l4 4',
   book:'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
@@ -50,12 +52,13 @@ const left = $('#left'), right = $('#right'), duration = $('#length'), round = $
 const results = $('#results'), counts = $('#counts'), message = $('#message')
 const cases = [[fixtures.toc,fixtures.ff],[fixtures.repeated,fixtures.ambiguous],[fixtures.repeated,fixtures.complete]]
 const modes = {
-  check: { preset:0, left:fixtures.toc, right:fixtures.ff, round:'floor', ready:true },
+  check: { preset:0, left:fixtures.toc, right:fixtures.ff, round:'floor', ready:true, sampleLeft:true },
   toc: { left:fixtures.toc, duration:'210', ready:true },
   cue: { left:fixtures.cue, duration:'76,149', ready:true }
 }
 let mode = 'check', source = 'toc', state = modes.check
-let output = '', revision = 0
+let output = ''
+const pendingText = new Map()
 const limit = 2*1024*1024
 const escape = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 
@@ -111,38 +114,49 @@ function row({kind,label,title,detail,toc,ff}) {
   add(el,'span','',detail)
   const target = add(el,'div','jump','')
   if (toc) add(target,'button','','目录第 '+toc+' 行').onclick = ()=>jump(left,toc)
-  if (ff) add(target,'button','','章节表第 '+ff+' 行').onclick = ()=>jump(right,ff)
+  if (ff && state.media) {
+    add(target,'button','','成片第 '+ff+' 章').onclick = () => {
+      const chapter = $('#chapters').children[ff-1]
+      chapter.focus({preventScroll:true})
+      chapter.scrollIntoView({block:'nearest'})
+    }
+  } else if (ff) add(target,'button','','章节表第 '+ff+' 行').onclick = ()=>jump(right,ff)
 }
 function summary(report) {
   const rows = [], normal = []
+  const sourceLabel = state.media ? '成片' : '章节表'
+  if (state.media) {
+    const {text,warn} = tailNote(state.media.info)
+    add(results,'p',warn?'tail warn':'tail',text)
+  }
   for (const span of report.shift_runs) {
     const delta = span.delta_s
     const when = delta.startsWith('-') ? '提前 '+delta.slice(1) : '晚 '+delta
     add(results,'p','info','目录第 '+span.first_line+' 至 '+span.last_line+' 行，连续 '+span.count+' 章均'+when+' 秒。请检查这段之前是否有剪辑。')
   }
   for (const {title,line} of report.missing)
-    rows.push({kind:'missing',label:'缺章',title,toc:line,detail:'章节表中缺少这一章'})
+    rows.push({kind:'missing',label:'缺章',title,toc:line,detail:sourceLabel+'中缺少这一章'})
   for (const {title,line} of report.extra)
     rows.push({kind:'extra',label:'多余',title,ff:line,detail:'文本目录中没有这一章'})
   for (const {toc,ff} of report.title_conflicts)
-    rows.push({kind:'conflict',label:'标题冲突',title:toc.title,toc:toc.line,ff:ff.line,detail:'显示时间相同，章节表标题为「'+ff.title+'」，请确认'})
+    rows.push({kind:'conflict',label:'标题冲突',title:toc.title,toc:toc.line,ff:ff.line,detail:'显示时间相同，'+sourceLabel+'中的章节标题为「'+ff.title+'」，请确认'})
   for (const [pos,g] of report.groups.entries()) {
     for (const c of g.candidates) {
       const base = {title:c.title,toc:c.toc_line,ff:c.ff_line}
       const d = c.delta_s
-      const diff = d === '0' ? '起点一致' : '章节表'+(d.startsWith('-') ? '提前 '+d.slice(1) : '晚 '+d)+' 秒'
-      if (g.kind === 'OK') normal.push({...base,kind:'ok',label:'正常',detail:diff+(d==='0'?'':'，取整后一致')})
+      const diff = d === '0' ? '起点一致' : sourceLabel+(d.startsWith('-') ? '提前 '+d.slice(1) : '晚 '+d)+' 秒'
+      if (g.kind === 'OK') normal.push({...base,kind:'ok',label:state.media?'匹配':'正常',detail:diff+(d==='0'?'':'，取整后一致')})
       else if (g.kind === 'SHIFT') rows.push({...base,kind:'shift',label:'偏移',detail:diff})
       else rows.push({...base,kind:'ambiguous',label:'候选',detail:'第 '+(pos+1)+' 组 · '+diff+'，需人工确认'})
     }
   }
   const ambiguous = report.groups.filter(g=>g.kind==='AMBIGUOUS').length
   for (const [kind,label,n] of [
-    ['ok','正常',normal.length],['missing','缺章',report.missing.length],
+    ['ok',state.media?'标题和起点匹配':'正常',normal.length],['missing','缺章',report.missing.length],
     ['extra','多余',report.extra.length],['shift','偏移',report.groups.filter(g=>g.kind==='SHIFT').length],
     ['conflict','标题冲突',report.title_conflicts.length],['ambiguous','歧义组',ambiguous]
   ]) if (n) add(counts,'span','badge '+kind,label+' '+n)
-  if (ambiguous) add(results,'p','info','按顺序匹配后，目录有 '+report.unmatched_toc+' 节未配对，章节表有 '+report.unmatched_ff+' 节未配对。以下同组候选不能同时成立。')
+  if (ambiguous) add(results,'p','info','按顺序匹配后，目录有 '+report.unmatched_toc+' 节未配对，'+sourceLabel+'有 '+report.unmatched_ff+' 节未配对。以下同组候选不能同时成立。')
   rows.push(...normal)
   let cursor = 0
   function page() {
@@ -156,30 +170,41 @@ function summary(report) {
 function invalidate() {
   state.ready = false
   $('#to-export').hidden = true
-  revision++
   output = ''
   results.replaceChildren()
   counts.replaceChildren()
   message.textContent = ''
   $('#copy').disabled = $('#download').disabled = $('#more').hidden = true
+  $('#more').onclick = null
   if (mode !== 'check') { right.value=''; paint(right,true) }
-  add(results,'p','info',mode==='check'?'输入已更新，点击「开始核对」查看结果。':'输入已更新，点击「生成章节表」预览并下载。')
+  const blocked = state.media && !state.media.check
+  const needsToc = state.media && (state.sampleLeft || !left.value.trim())
+  $('#run').disabled = Boolean(blocked || needsToc || pendingText.size)
+  if (pendingText.size) add(results,'p','info','正在读取文本…')
+  else if (blocked) add(results,'p','info',state.media.error?'未核对。请更换成片或返回文本。':'正在读取成片章节…')
+  else if (needsToc)
+    add(results,'p','info','请在左侧填入这份成片的文本目录，再点击「开始核对」。')
+  else add(results,'p','info',mode==='check'?'输入已更新，点击「开始核对」查看结果。':'输入已更新，点击「生成章节表」预览并下载。')
 }
 function run(event) {
   invalidate()
+  if ($('#run').disabled) return
   $('#message').setAttribute('aria-live','polite')
   const checking = mode === 'check'
   try {
-    for (const value of [left.value,right.value,duration.value]) {
+    for (const value of [left.value,state.media?'':right.value,duration.value]) {
       if (new Blob([value]).size>limit) throw Error('每份文本最多 2 MiB，请拆分后重试。')
     }
     if (!checking && !duration.value.trim())
       throw Error(mode==='cue'?'请按 FILE 顺序填写每个文件的帧数。':'请填写实际总时长（整数秒、MM:SS 或 HH:MM:SS）。')
-    const r = JSON.parse(checking ? check_json(left.value,right.value,round.value==='nearest') :
+    const nearest = round.value==='nearest'
+    const r = JSON.parse(state.media ? state.media.check(left.value,nearest) :
+      checking ? check_json(left.value,right.value,nearest) :
       export_json(mode,left.value,duration.value.trim().replace(/\s*[,，]\s*/g,',')))
     if (r.error) throw Error(r.error)
     results.replaceChildren()
     if (checking) {
+      if (state.media) r.media = {...state.media.info, ff_line_unit:'chapter_1_based', rounding:round.value}
       output = JSON.stringify(r,null,2)
       summary(r)
       $('#to-export').hidden = false
@@ -206,6 +231,10 @@ function mark(group,key,current) {
   for (const button of all(group)) button.setAttribute('aria-pressed',String(button.dataset[key]===current))
 }
 function setMode(next) {
+  pendingText.clear()
+  if (next!==mode && state.media?.pending) {
+    state.media = {name:state.media.name,error:'已停止读取，请重新选择成片。'}
+  }
   mode = next
   state = modes[mode]
   const checking = mode==='check', cue = mode==='cue'
@@ -213,12 +242,12 @@ function setMode(next) {
   mark('[data-source]','source',source)
   mark('[data-preset]','preset',state.custom?'':String(state.preset))
   $('h1').textContent = checking?'音视频章节核对':'章节格式转换'
-  $('#description').textContent = checking?'对照文本目录与 FFmetadata 章节表，找出漏章、时间偏移和同名歧义。':'将文本目录或 CUE 分轨表转换为 FFmetadata 章节表。'
+  $('#description').textContent = checking?'对照文本目录与成片或章节表，找出漏章、时间偏移和同名歧义。':'将文本目录或 CUE 分轨表转换为 FFmetadata 章节表。'
   $('#formats').hidden = $('#duration').hidden = $('#copy').hidden = checking
-  $('#presets').hidden = $('#rounding').hidden = $('[data-import=right]').hidden = !checking
+  $('#presets').hidden = $('#rounding').hidden = !checking
   $('#left-label').textContent = cue?'CUE 分轨表':'文本目录'
   $('#left-ext').textContent = cue?'.cue':'.txt'
-  $('#right-label').textContent = checking?'FFmetadata 章节表':'FFmetadata 预览'
+  showSource()
   $('#duration span').textContent = cue?'各文件帧数（75 帧/秒）':'总时长'
   duration.placeholder = cue?'例如 76,149':'210 或 03:30'
   $('#run span').textContent = checking?'开始核对':'生成章节表'
@@ -237,19 +266,23 @@ function setMode(next) {
   else invalidate()
 }
 function edit(el) {
-  invalidate()
+  pendingText.delete(el)
   if (mode!=='check' && el===left && !state.custom) duration.value = ''
   state.left = left.value
   state.custom = true
   if (mode==='check') {
+    if (el===left) state.sampleLeft = false
     state.right = right.value
     mark('[data-preset]','preset','')
   } else state.duration = duration.value
+  invalidate()
   if (el!==duration) paint(el)
 }
 function reload(preset) {
-  if (state.custom && (left.value || right.value || duration.value) && !confirm('用示例替换当前输入？')) return
+  if (state.custom && (left.value || right.value || duration.value || state.media) && !confirm('用示例替换当前输入？')) return
   if (mode==='check') {
+    state.media = null
+    state.sampleLeft = true
     state.preset = preset
     ;[state.left,state.right] = cases[preset]
     state.round = 'floor'
@@ -266,13 +299,20 @@ for (const button of all('[data-source]')) button.onclick = () => setMode(source
 for (const button of all('[data-preset]')) button.onclick = () => reload(Number(button.dataset.preset))
 $('#reset').onclick = () => reload(state.preset)
 $('#clear').onclick = () => {
-  if (state.custom && (left.value || right.value || duration.value) && !confirm('清空本页的输入和结果？')) return
+  if (state.custom && (left.value || right.value || duration.value || state.media) && !confirm('清空本页的输入和结果？')) return
+  pendingText.clear()
+  state.media = null
+  showSource()
   left.value = right.value = duration.value = ''
   edit(left)
   paint(right,true)
   left.focus()
 }
-round.onchange = () => { state.round = round.value; run() }
+round.onchange = () => {
+  state.round = round.value
+  if (state.media && !state.ready) invalidate()
+  else run()
+}
 duration.oninput = () => edit(duration)
 $('#run').onclick = run
 $('#to-export').onclick = () => {
@@ -313,21 +353,112 @@ $('#download').onclick = () => {
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
+const mediaPicker = $('#media-file')
+const mediaButton = $('#pick-media')
+const supported = /\.(mp4|m4b|m4a)$/i
+const isMedia = file => supported.test(file.name) || /^(audio|video)\//.test(file.type) ||
+  /\.(mkv|mka|mov|webm|avi|mp3|wav|flac)$/i.test(file.name)
+
+function showSource() {
+  const media = state.media
+  const checking = mode==='check'
+  $('#right-label').textContent = !checking?'FFmetadata 预览':media?'成片章节':'成片或章节表'
+  $('[data-import=right]').hidden = !checking || Boolean(media)
+  $('#back-text').hidden = $('#media-panel').hidden = !media
+  right.parentElement.hidden = Boolean(media)
+  mediaButton.hidden = !checking
+  mediaButton.querySelector('strong').textContent = media?.name || '拖入或选择成片'
+  mediaButton.querySelector('span').textContent = media?'更换成片':'MP4 · M4B · M4A'
+  mediaButton.title = media?.name || ''
+  const status = $('#media-status'), list = $('#chapters')
+  list.replaceChildren()
+  status.textContent = ''
+  status.className = ''
+  if (!media) return
+  if (!media.info) {
+    status.className = media.error?'warn':''
+    status.textContent = media.error || '正在本地读取章节…'
+    return
+  }
+  const {playback,chapters} = media.info
+  status.textContent = 'QuickTime · '+chapters.length+' 章 · '+(playback?'播放时长 '+clock(playback):'播放时长未确认')
+  for (const [i,chapter] of chapters.entries()) {
+    const item = add(list,'li','','')
+    item.tabIndex = -1
+    add(item,'small','',i+1)
+    add(item,'time','stamp',clock(chapter.start)).title = chapter.start+' 秒'
+    add(item,'span','',chapter.title)
+  }
+  list.scrollTop = 0
+}
+
+async function loadMedia(file) {
+  // Object identity cancels obsolete reads without discarding edits to the TOC.
+  const media = {name:file.name, pending:true}
+  pendingText.delete(right)
+  state.media = media
+  state.custom = true
+  mark('[data-preset]','preset','')
+  invalidate()
+  showSource()
+  const active = () => state.media===media
+  try {
+    if (!supported.test(file.name)) throw Error('请选择 MP4、M4B 或 M4A 文件。')
+    const loaded = await readMedia(file,open_media,active)
+    if (!active()) return
+    Object.assign(media,loaded)
+  } catch (err) {
+    if (!active()) return
+    media.error = err instanceof DOMException ? '无法读取文件，请重新选择。' : err.message
+  }
+  media.pending = false
+  showSource()
+  if (media.check && !state.sampleLeft && left.value.trim()) run()
+  else invalidate()
+}
+mediaButton.onclick = () => {
+  mediaPicker.value = ''
+  mediaPicker.click()
+}
+mediaPicker.onchange = () => {
+  const file = mediaPicker.files[0]
+  mediaPicker.value = ''
+  if (mode==='check' && file) loadMedia(file)
+}
+$('#back-text').onclick = () => {
+  pendingText.delete(right)
+  state.media = null
+  showSource()
+  paint(right,true)
+  invalidate()
+  right.focus()
+}
+
 async function loadFile(el,file) {
   if (!file || el.readOnly) return
-  const current = ++revision
+  const current = Symbol()
+  pendingText.set(el,current)
+  invalidate()
   try {
     if (file.size>limit) throw Error('单个文件不能超过 2 MiB。')
     const bytes = await file.arrayBuffer()
     const text = new TextDecoder('utf-8',{fatal:true}).decode(bytes)
     if (text.includes('\0')) throw Error('请使用 UTF-8 纯文本。')
-    if (current!==revision) return
+    if (pendingText.get(el)!==current) return
+    if (el===right && state.media) {
+      state.media = null
+      showSource()
+    }
     el.value = text
     if (mode!=='check') duration.value = ''
     edit(el)
     paint(el,true)
+    if (el===left && state.media?.check && text.trim()) run()
   } catch (error) {
-    if (current===revision) message.textContent = '未导入，保留原有内容。'+(error instanceof TypeError?'请选择 UTF-8 纯文本文件。':error.message)
+    if (pendingText.get(el)!==current) return
+    pendingText.delete(el)
+    invalidate()
+    message.textContent = '未导入，保留原有内容。'+(error instanceof TypeError?'请选择 UTF-8 纯文本文件。':error.message)
   }
 }
 const picker = $('#picker')
@@ -341,22 +472,43 @@ for (const el of [left,right]) {
     picker.onchange = () => loadFile(el,picker.files[0])
     picker.click()
   }
-  card.ondragover = event => {
-    if (!event.dataTransfer.types.includes('Files')) return
-    event.preventDefault()
-    if (!el.readOnly) card.classList.add('drag')
-  }
-  card.ondragleave = () => card.classList.remove('drag')
-  card.ondrop = event => {
-    card.classList.remove('drag')
-    if (!event.dataTransfer.types.includes('Files')) return
-    event.preventDefault()
-    if (event.dataTransfer.files.length!==1) {
-      message.textContent = '每个输入框一次只能导入一个文件。'
-      return
-    }
-    loadFile(el,event.dataTransfer.files[0])
-  }
 }
+const editors = $('.editors')
+function endDrag() {
+  editors.classList.remove('drag-unknown')
+  for (const card of all('.editor.drag')) card.classList.remove('drag')
+}
+document.addEventListener('dragover',event=>{
+  if (!event.dataTransfer.types.includes('Files')) return
+  event.preventDefault()
+  // A file name may only become available on drop. Don't guess the destination.
+  const type = event.dataTransfer.items[0]?.type
+  const unknown = mode==='check' && (!type || type==='application/octet-stream')
+  editors.classList.toggle('drag-unknown',unknown)
+  const target = mode==='check' && /^(audio|video)\//.test(type)?
+    $('#target'):event.target.closest('.editor')
+  for (const card of all('.editor')) card.classList.toggle('drag',!unknown && card===target && !card.querySelector('textarea').readOnly)
+})
+document.addEventListener('dragleave',endDrag)
+document.addEventListener('drop',event=>{
+  endDrag()
+  if (!event.dataTransfer.types.includes('Files')) return
+  event.preventDefault()
+  if ($('#help').open) return
+  const files = event.dataTransfer.files
+  if (files.length!==1) {
+    invalidate()
+    message.textContent = '每次只能导入一个文件。'
+    return
+  }
+  const file = files[0]
+  if (isMedia(file) || event.target.closest('#pick-media') && !/\.(ffmeta|ffmetadata|txt)$/i.test(file.name)) {
+    if (mode==='check') loadMedia(file)
+    else message.textContent = '请在「章节核对」中导入成片。'
+    return
+  }
+  const el = event.target.closest('.editor')?.querySelector('textarea')
+  if (el) loadFile(el,file)
+})
 window.addEventListener('resize',()=>{syncScroll(left);syncScroll(right)})
 setMode('check')

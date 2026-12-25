@@ -43,7 +43,8 @@ def exercise(page):
     page.goto(URL, wait_until='load', timeout=45000)
     page.set_default_timeout(5000)
     left, right = page.locator('#left'), page.locator('#right')
-    expect(page.locator('#results')).to_contain_text('晚 5 秒')
+    expect(page.locator('#results')).to_contain_text('章节表晚 5 秒')
+    expect(page.locator('#results')).to_contain_text('章节表中缺少这一章')
     report = json.loads(downloaded(page))
     assert report['missing'] == [{'line': 3, 'title': '练习'}]
     assert report['groups'][1]['candidates'][0]['delta_s'] == '2/5'
