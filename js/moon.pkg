@@ -1,5 +1,6 @@
 import {
   "cgynb666/moonchapters",
+  "cgynb666/moonchapters/probe_js",
 }
 
 pkgtype(kind: "foreign_library")
