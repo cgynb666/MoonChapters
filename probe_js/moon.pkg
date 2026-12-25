@@ -1,0 +1,11 @@
+import {
+  "cgynb666/moonchapters" @mc,
+}
+
+pkgtype(kind: "foreign_library")
+
+supported_targets = "-all+js"
+
+options(
+  link: { "js": { "format": "esm" } },
+)
