@@ -64,9 +64,34 @@ def exercise(page, root):
     counts = page.locator('#counts')
     tail = page.locator('.tail')
     previous = page.input_value('#right')
-    drop(page, root/'trim.mp4', 'body')
+    # Simulate Windows providing an empty MIME type until the drop. Neither
+    # editor should be singled out as the destination while hovering.
+    page.set_input_files('#fixture', root/'chapter.m4b')
+    transfer = page.evaluate_handle("""() => {
+        const dt = new DataTransfer()
+        dt.items.add(new File([document.querySelector('#fixture').files[0]], 'audio.m4b'))
+        return dt
+    }""")
+    page.dispatch_event('#left', 'dragover', {'dataTransfer': transfer})
+    assert page.locator('.editors.drag-unknown').count() == 1
+    assert not page.locator('.editor.drag').count()
+    page.dispatch_event('#left', 'drop', {'dataTransfer': transfer})
+    transfer.dispose()
+    assert not page.locator('.editors.drag-unknown').count()
     expect(status).to_contain_text('2 章')
-    assert page.is_disabled('#download'), 'matched an untouched example'
+    expect(page.locator('#chapters')).to_contain_text('开场')
+    assert page.is_disabled('#run')
+    for shortcut in ('Control+Enter', 'Meta+Enter'):
+        page.keyboard.press(shortcut)
+        assert page.is_disabled('#download') and page.is_hidden('#to-export')
+        expect(page.locator('#results')).to_contain_text('请在左侧填入')
+    page.fill('#left', '00:00 开场')
+    assert page.is_enabled('#run'), 'first paste should enable checking immediately'
+    page.fill('#left', '  ')
+    assert page.is_disabled('#run')
+    drop(page, root/'trim.mp4', 'body')
+    expect(status).to_contain_text('00:09')
+    assert page.is_disabled('#run') and page.is_disabled('#download')
     directory = root/'outline.txt'
     directory.write_text(toc, encoding='utf-8')
     # Only the media reader is forbidden to read entire files.
@@ -85,6 +110,9 @@ def exercise(page, root):
     assert data['media']['ff_line_unit'] == 'chapter_1_based'
     assert data['groups'][1]['candidates'][0]['ff_line'] == 2
     assert 'trim-long.mp4' not in json.dumps(data)
+    page.fill('#left', '00:00 Changed\n00:05 Part 2')
+    page.keyboard.press('Control+Enter')
+    expect(page.locator('#results')).to_contain_text('成片中的章节标题为「Intro」')
     page.fill('#left', 'invalid')
     page.click('#run')
     assert page.is_disabled('#download')
@@ -92,6 +120,9 @@ def exercise(page, root):
     page.click('#run')
     expect(counts).to_contain_text('缺章 1')
     expect(counts).to_contain_text('偏移 1')
+    expect(page.locator('#results')).to_contain_text('成片中缺少这一章')
+    expect(page.locator('#results')).to_contain_text('成片晚 1 秒')
+    expect(page.locator('#results')).not_to_contain_text('章节表')
     page.click('#to-export')
     assert page.is_hidden('#media-panel') and page.input_value('#length') == ''
     page.click('[data-mode=check]')

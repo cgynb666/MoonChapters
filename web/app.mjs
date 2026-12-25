@@ -124,6 +124,7 @@ function row({kind,label,title,detail,toc,ff}) {
 }
 function summary(report) {
   const rows = [], normal = []
+  const sourceLabel = state.media ? '成片' : '章节表'
   if (state.media) {
     const {text,warn} = tailNote(state.media.info)
     add(results,'p',warn?'tail warn':'tail',text)
@@ -134,16 +135,16 @@ function summary(report) {
     add(results,'p','info','目录第 '+span.first_line+' 至 '+span.last_line+' 行，连续 '+span.count+' 章均'+when+' 秒。请检查这段之前是否有剪辑。')
   }
   for (const {title,line} of report.missing)
-    rows.push({kind:'missing',label:'缺章',title,toc:line,detail:'章节表中缺少这一章'})
+    rows.push({kind:'missing',label:'缺章',title,toc:line,detail:sourceLabel+'中缺少这一章'})
   for (const {title,line} of report.extra)
     rows.push({kind:'extra',label:'多余',title,ff:line,detail:'文本目录中没有这一章'})
   for (const {toc,ff} of report.title_conflicts)
-    rows.push({kind:'conflict',label:'标题冲突',title:toc.title,toc:toc.line,ff:ff.line,detail:'显示时间相同，章节表标题为「'+ff.title+'」，请确认'})
+    rows.push({kind:'conflict',label:'标题冲突',title:toc.title,toc:toc.line,ff:ff.line,detail:'显示时间相同，'+sourceLabel+'中的章节标题为「'+ff.title+'」，请确认'})
   for (const [pos,g] of report.groups.entries()) {
     for (const c of g.candidates) {
       const base = {title:c.title,toc:c.toc_line,ff:c.ff_line}
       const d = c.delta_s
-      const diff = d === '0' ? '起点一致' : '章节表'+(d.startsWith('-') ? '提前 '+d.slice(1) : '晚 '+d)+' 秒'
+      const diff = d === '0' ? '起点一致' : sourceLabel+(d.startsWith('-') ? '提前 '+d.slice(1) : '晚 '+d)+' 秒'
       if (g.kind === 'OK') normal.push({...base,kind:'ok',label:state.media?'匹配':'正常',detail:diff+(d==='0'?'':'，取整后一致')})
       else if (g.kind === 'SHIFT') rows.push({...base,kind:'shift',label:'偏移',detail:diff})
       else rows.push({...base,kind:'ambiguous',label:'候选',detail:'第 '+(pos+1)+' 组 · '+diff+'，需人工确认'})
@@ -155,7 +156,7 @@ function summary(report) {
     ['extra','多余',report.extra.length],['shift','偏移',report.groups.filter(g=>g.kind==='SHIFT').length],
     ['conflict','标题冲突',report.title_conflicts.length],['ambiguous','歧义组',ambiguous]
   ]) if (n) add(counts,'span','badge '+kind,label+' '+n)
-  if (ambiguous) add(results,'p','info','按顺序匹配后，目录有 '+report.unmatched_toc+' 节未配对，章节表有 '+report.unmatched_ff+' 节未配对。以下同组候选不能同时成立。')
+  if (ambiguous) add(results,'p','info','按顺序匹配后，目录有 '+report.unmatched_toc+' 节未配对，'+sourceLabel+'有 '+report.unmatched_ff+' 节未配对。以下同组候选不能同时成立。')
   rows.push(...normal)
   let cursor = 0
   function page() {
@@ -177,10 +178,11 @@ function invalidate() {
   $('#more').onclick = null
   if (mode !== 'check') { right.value=''; paint(right,true) }
   const blocked = state.media && !state.media.check
-  $('#run').disabled = Boolean(blocked || pendingText.size)
+  const needsToc = state.media && (state.sampleLeft || !left.value.trim())
+  $('#run').disabled = Boolean(blocked || needsToc || pendingText.size)
   if (pendingText.size) add(results,'p','info','正在读取文本…')
   else if (blocked) add(results,'p','info',state.media.error?'未核对。请更换成片或返回文本。':'正在读取成片章节…')
-  else if (state.media && (state.sampleLeft || !left.value.trim()))
+  else if (needsToc)
     add(results,'p','info','请在左侧填入这份成片的文本目录，再点击「开始核对」。')
   else add(results,'p','info',mode==='check'?'输入已更新，点击「开始核对」查看结果。':'输入已更新，点击「生成章节表」预览并下载。')
 }
@@ -265,7 +267,6 @@ function setMode(next) {
 }
 function edit(el) {
   pendingText.delete(el)
-  invalidate()
   if (mode!=='check' && el===left && !state.custom) duration.value = ''
   state.left = left.value
   state.custom = true
@@ -274,6 +275,7 @@ function edit(el) {
     state.right = right.value
     mark('[data-preset]','preset','')
   } else state.duration = duration.value
+  invalidate()
   if (el!==duration) paint(el)
 }
 function reload(preset) {
@@ -471,16 +473,21 @@ for (const el of [left,right]) {
     picker.click()
   }
 }
+const editors = $('.editors')
 function endDrag() {
+  editors.classList.remove('drag-unknown')
   for (const card of all('.editor.drag')) card.classList.remove('drag')
 }
 document.addEventListener('dragover',event=>{
   if (!event.dataTransfer.types.includes('Files')) return
   event.preventDefault()
-  const item = event.dataTransfer.items[0]
-  const target = mode==='check' && /^(audio|video)\//.test(item?.type)?
+  // A file name may only become available on drop. Don't guess the destination.
+  const type = event.dataTransfer.items[0]?.type
+  const unknown = mode==='check' && (!type || type==='application/octet-stream')
+  editors.classList.toggle('drag-unknown',unknown)
+  const target = mode==='check' && /^(audio|video)\//.test(type)?
     $('#target'):event.target.closest('.editor')
-  for (const card of all('.editor')) card.classList.toggle('drag',card===target && !card.querySelector('textarea').readOnly)
+  for (const card of all('.editor')) card.classList.toggle('drag',!unknown && card===target && !card.querySelector('textarea').readOnly)
 })
 document.addEventListener('dragleave',endDrag)
 document.addEventListener('drop',event=>{
