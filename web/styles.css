@@ -57,6 +57,22 @@ textarea{color:transparent;-webkit-text-fill-color:transparent;caret-color:var(-
 textarea::selection{background:#699aff48}
 textarea::placeholder{color:#929fb6;-webkit-text-fill-color:#929fb6}
 .code pre{pointer-events:none}
+.editor{--height:241px;--strip:56px}
+#pick-media{margin:10px 14px;width:calc(100% - 28px);height:calc(var(--strip) - 20px);justify-content:center;border:1px dashed #b5bffa;border-radius:8px;background:#f5f6ff;color:#4356cd;font-size:13px}
+#pick-media span{color:#626f93;font-size:12px;margin-left:4px}
+#pick-media strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;unicode-bidi:plaintext}
+#pick-media:hover,.drag #pick-media{background:#e9edff;border-color:#7084f7}
+#pick-media:not([hidden])~.code,#media-panel{height:calc(var(--height) - var(--strip));border-top:1px solid var(--thin)}
+#media-panel{display:flex;flex-direction:column}
+#media-status,.tail{padding:10px 18px;font-size:13px;line-height:1.6;color:#4c6082;background:#f8faff;overflow-wrap:anywhere}
+#media-status{overflow:auto;flex-shrink:0;max-height:100%}
+#media-status.warn,.tail.warn{color:#90400e;background:#fff6e6}
+#chapters{list-style:none;margin:0;padding:0;overflow:auto;scrollbar-width:thin}
+#chapters li{display:grid;grid-template-columns:2em max-content minmax(0,1fr);gap:10px;align-items:baseline;padding:9px 18px;border-top:1px solid var(--thin);overflow-wrap:anywhere}
+#chapters li:focus{outline:2px solid #889eff;outline-offset:-2px;background:#edf2ff}
+#chapters small{color:var(--muted)}
+#chapters time{font:13px Consolas,monospace;white-space:nowrap}
+#chapters span{white-space:pre-wrap;unicode-bidi:plaintext}
 .stamp{color:#255fd5}
 .key{color:#7544c4}
 .section{color:#235dc9;font-weight:bold}
@@ -104,7 +120,7 @@ code{background:#edf1fb;padding:2px 5px;border-radius:4px;color:#314fba}
   .bar{padding-inline:15px;gap:8px}
   #wave{width:39%}
   .intro p{max-width:58%}
-  .editor small{display:none}
+  .editor .bar small{display:none}
 }
 @media(max-width:820px){
   .links span,.links [data-i=arrow]{display:none}
@@ -145,6 +161,12 @@ code{background:#edf1fb;padding:2px 5px;border-radius:4px;color:#314fba}
   .bar button{font-size:12px;padding:3px 8px}
   .editor,.editor:focus-within,#report{border-radius:12px}
   .code{height:161px;--line:22px;--gutter:37px;--pad:10px;font-size:13px}
+  .editor{--height:161px;--strip:48px}
+  #pick-media{margin:7px 10px;width:calc(100% - 20px);height:34px;font-size:12px;gap:5px}
+  #pick-media span{font-size:11px}
+  #media-status,#chapters li,.tail{padding:6px 12px;font-size:12px}
+  #chapters li{gap:6px}
+  #media-panel{height:153px}
   .numbers{padding-right:11px}
   .code pre,textarea{padding-inline:12px}
   .controls{margin:14px 0 18px;gap:10px}
