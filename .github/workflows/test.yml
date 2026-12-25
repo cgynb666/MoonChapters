@@ -34,6 +34,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           python3 verify_ffmpeg.py
+          python3 verify_mp4.py
       - name: Build and exercise the offline demo in Chrome
         run: |
           node web/build.mjs

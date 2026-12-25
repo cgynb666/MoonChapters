@@ -98,6 +98,23 @@ node --test check.test.mjs export.test.mjs
 
 可选的独立验证使用 Python 3、FFmpeg 和 ffprobe。先完成 JS 构建，再运行 `python verify_ffmpeg.py`。脚本在临时目录生成三秒静音，检查实际导出的章节表和封装后的 M4B、MKA。原始文件要求精确的 1/75 秒时间基和整数帧。封装后按各自刻度检查，刻度不得粗于 1 毫秒，误差不得超过半个刻度。日常运行无需这些验证工具。
 
+## 实验性 MP4/M4B 只读接口
+
+本分支提供 MoonBit 核心接口，尚未接入网页或 `chapters.mjs`，已发布的 0.1.0 也不含此接口。要在源码目录复测，先执行 `moon build --target js --release`，再运行 `python verify_mp4.py`。测试需要带 libx264 的 FFmpeg 和 ffprobe，会在临时目录生成样例。也可运行 `node probe_js/read.mjs "成片.m4b"` 查看本地文件的测试输出。这个测试工具会打印章节标题，请勿公开私人素材的输出。
+
+宿主为每个文件创建一个 `Mp4Probe::new(size)`，循环调用 `request()`。若返回区间，精确读取从 `offset` 开始的 `length` 个字节并调用 `feed(offset, bytes)`。返回空时调用 `finish()`。换文件时丢弃旧实例。短读、越界、无法映射的章节编辑和不支持的封装会抛出 `Invalid::Input`。核心不打开文件、不联网，读取整个受限的 moov 和定位到的章节样本，跳过其余媒体负载。
+
+| 结果 | 如何使用 |
+| --- | --- |
+| `QuickTime` | 将 `chapters` 交给 `align`。条目行号代表从 1 开始的章节序号。 |
+| `NoChapters` | 未找到支持的内嵌章节，无法进行双源核对。 |
+| `NeroOnly` | 仅检测到 Nero 起点。没有独立的末章终点，暂不生成章节。 |
+| `Conflicting` | Nero 和 QuickTime 的章数、标题或起点不一致，暂不选择来源。 |
+
+`playback` 根据启用的音视频轨展示时长、原始时长和单段正常速度编辑表交叉核对。遇到复杂编辑或多轨时长不一致时返回未知。顶层时长可能被章节轨拉长，原始媒体时长可能包含裁剪前的素材。`tail_delta` 是末章终点减播放时长的精确秒数。正数表示越界，负数表示留白，缺少可靠依据时返回未知。结果只描述元数据，不判断内容是否缺失。
+
+范围限非分片、具有 ftyp 和本地 mdat 的文件，需由启用的音视频轨通过 chap 引用 UTF-8 text 章节轨。支持 stco、co64、普通和扩展盒长度。最多 64 条轨道、每层 1024 个盒、2000 章、32 MiB 的 moov、2 MiB 的章节样本。测试中的大文件含人工填充，只用于检查读取量。
+
 ## 许可
 
 [MIT](LICENSE)。使用或分发时请保留版权和许可声明。
