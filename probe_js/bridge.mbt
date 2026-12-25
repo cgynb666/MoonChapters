@@ -24,6 +24,16 @@ pub fn open_media(
   size : Double,
   ready : ((String, Bool) -> String) -> Unit,
 ) -> (Double, Bytes) -> String {
+  open_media_with_draft(size, ready, fn(_) { () })
+}
+
+///|
+/// Both callbacks capture the same entries, never the file or its reader.
+pub fn open_media_with_draft(
+  size : Double,
+  ready : ((String, Bool) -> String) -> Unit,
+  draft : ((Bool) -> String) -> Unit,
+) -> (Double, Bytes) -> String {
   guard valid_position(size) else {
     return fn(_, _) {
       Json::object({ "error": "MP4 文件长度必须为安全整数" }).stringify()
@@ -59,6 +69,15 @@ pub fn open_media(
       let info = state.finish()
       if info.source is QuickTime {
         let entries = info.chapters
+        draft(fn(nearest) {
+          try {
+            let text = @mc.render_toc(entries, nearest)
+            Json::object({ "text": text }).stringify()
+          } catch {
+            @mc.Invalid::Input(message) =>
+              Json::object({ "error": message }).stringify()
+          }
+        })
         ready(fn(toc, nearest) {
           try {
             let report = @mc.align(@mc.parse_toc(toc), entries, nearest)
