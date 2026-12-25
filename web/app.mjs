@@ -1,4 +1,4 @@
-import { check_json, export_json, open_media } from './core.js'
+import { check_json, export_json, open_media_with_draft } from './core.js'
 import { readMedia, clock, tailNote } from './media.mjs'
 const fixtures = /*fixtures*/null
 const $ = selector => document.querySelector(selector)
@@ -116,6 +116,7 @@ function row({kind,label,title,detail,toc,ff}) {
   if (toc) add(target,'button','','目录第 '+toc+' 行').onclick = ()=>jump(left,toc)
   if (ff && state.media) {
     add(target,'button','','成片第 '+ff+' 章').onclick = () => {
+      previewDraft(false)
       const chapter = $('#chapters').children[ff-1]
       chapter.focus({preventScroll:true})
       chapter.scrollIntoView({block:'nearest'})
@@ -183,7 +184,7 @@ function invalidate() {
   if (pendingText.size) add(results,'p','info','正在读取文本…')
   else if (blocked) add(results,'p','info',state.media.error?'未核对。请更换成片或返回文本。':'正在读取成片章节…')
   else if (needsToc)
-    add(results,'p','info','请在左侧填入这份成片的文本目录，再点击「开始核对」。')
+    add(results,'p','info','已提取 '+state.media.info.chapters.length+' 章，尚未与独立目录核对。请在左侧填入独立目录，再点击「开始核对」。')
   else add(results,'p','info',mode==='check'?'输入已更新，点击「开始核对」查看结果。':'输入已更新，点击「生成章节表」预览并下载。')
 }
 function run(event) {
@@ -247,6 +248,7 @@ function setMode(next) {
   $('#presets').hidden = $('#rounding').hidden = !checking
   $('#left-label').textContent = cue?'CUE 分轨表':'文本目录'
   $('#left-ext').textContent = cue?'.cue':'.txt'
+  round.value = state.round || 'floor'
   showSource()
   $('#duration span').textContent = cue?'各文件帧数（75 帧/秒）':'总时长'
   duration.placeholder = cue?'例如 76,149':'210 或 03:30'
@@ -259,7 +261,6 @@ function setMode(next) {
   right.value = state.right || ''
   right.readOnly = !checking
   duration.value = state.duration || ''
-  round.value = state.round || 'floor'
   paint(left,true)
   paint(right,true)
   if (state.ready) run()
@@ -310,6 +311,7 @@ $('#clear').onclick = () => {
 }
 round.onchange = () => {
   state.round = round.value
+  refreshDraft(!$('#draft-preview').hidden)
   if (state.media && !state.ready) invalidate()
   else run()
 }
@@ -359,7 +361,62 @@ const supported = /\.(mp4|m4b|m4a)$/i
 const isMedia = file => supported.test(file.name) || /^(audio|video)\//.test(file.type) ||
   /\.(mkv|mka|mov|webm|avi|mp3|wav|flac)$/i.test(file.name)
 
+const preview = $('#draft-preview'), copyDraft = $('#copy-draft'), toggleDraft = $('#toggle-draft')
+const draftNote = $('#draft-note')
+let draftRevision = 0
+let copyTimer
+let draftHint = ''
+
+function previewDraft(show) {
+  preview.hidden = !show
+  $('#chapters').hidden = show
+  toggleDraft.textContent = show ? '返回章节' : '预览草稿'
+  toggleDraft.setAttribute('aria-expanded', String(show))
+  draftNote.textContent = draftHint
+}
+
+function refreshDraft(keepPreview = false) {
+  // A clipboard promise may settle after the user has changed files or modes.
+  draftRevision++
+  clearTimeout(copyTimer)
+  $('#copy-draft span').textContent = '复制目录草稿'
+  const media = state.media
+  $('#draft-tools').hidden = !media?.draft
+  const result = media?.draft ? JSON.parse(media.draft(round.value==='nearest')) : {}
+  preview.value = result.text || ''
+  preview.scrollTop = preview.scrollLeft = 0
+  copyDraft.disabled = toggleDraft.disabled = !result.text
+  const numbered = media?.info?.chapters.every(c => /^(?:chapter\s*\d+|\d+|第\s*\d+\s*章)$/i.test(c.title))
+  draftHint = result.error || (numbered ? '标题仅有编号，建议补充内容名称。' : '')
+  previewDraft(keepPreview && Boolean(result.text))
+}
+
+toggleDraft.onclick = () => previewDraft(preview.hidden)
+copyDraft.onclick = async () => {
+  if (!preview.value || copyDraft.disabled) return
+  const revision = draftRevision
+  clearTimeout(copyTimer)
+  copyDraft.disabled = true
+  draftNote.textContent = draftHint
+  $('#copy-draft span').textContent = '复制目录草稿'
+  try {
+    await navigator.clipboard.writeText(preview.value)
+    if (revision !== draftRevision) return
+    $('#copy-draft span').textContent = '已复制草稿'
+    copyTimer = setTimeout(() => { $('#copy-draft span').textContent = '复制目录草稿' }, 1600)
+  } catch {
+    if (revision !== draftRevision) return
+    previewDraft(true)
+    preview.focus()
+    preview.select()
+    draftNote.textContent = '无法访问剪贴板，已选中草稿，请按 Ctrl / ⌘ + C。'
+  } finally {
+    if (revision === draftRevision) copyDraft.disabled = false
+  }
+}
+
 function showSource() {
+  refreshDraft()
   const media = state.media
   const checking = mode==='check'
   $('#right-label').textContent = !checking?'FFmetadata 预览':media?'成片章节':'成片或章节表'
@@ -404,7 +461,7 @@ async function loadMedia(file) {
   const active = () => state.media===media
   try {
     if (!supported.test(file.name)) throw Error('请选择 MP4、M4B 或 M4A 文件。')
-    const loaded = await readMedia(file,open_media,active)
+    const loaded = await readMedia(file,open_media_with_draft,active)
     if (!active()) return
     Object.assign(media,loaded)
   } catch (err) {
@@ -487,7 +544,7 @@ document.addEventListener('dragover',event=>{
   editors.classList.toggle('drag-unknown',unknown)
   const target = mode==='check' && /^(audio|video)\//.test(type)?
     $('#target'):event.target.closest('.editor')
-  for (const card of all('.editor')) card.classList.toggle('drag',!unknown && card===target && !card.querySelector('textarea').readOnly)
+  for (const card of all('.editor')) card.classList.toggle('drag',!unknown && card===target && !card.querySelector('.code textarea').readOnly)
 })
 document.addEventListener('dragleave',endDrag)
 document.addEventListener('drop',event=>{
@@ -507,8 +564,12 @@ document.addEventListener('drop',event=>{
     else message.textContent = '请在「章节核对」中导入成片。'
     return
   }
-  const el = event.target.closest('.editor')?.querySelector('textarea')
+  const el = event.target.closest('.editor')?.querySelector('.code textarea')
   if (el) loadFile(el,file)
 })
-window.addEventListener('resize',()=>{syncScroll(left);syncScroll(right)})
+// Draft diagnostics can change the height of both editor cards.
+const resize = new ResizeObserver(entries => {
+  for (const {target} of entries) syncScroll(target)
+})
+for (const el of [left,right]) resize.observe(el)
 setMode('check')

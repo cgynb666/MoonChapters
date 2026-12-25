@@ -1,8 +1,8 @@
 // Only fulfill the exact ranges requested by MoonBit. The matcher captures
 // typed entries so a new TOC or rounding rule requires no file access.
 export async function readMedia(file, open, active) {
-  let check
-  const next = open(file.size, match => { check = match })
+  let check, draft
+  const next = open(file.size, match => { check = match }, render => { draft = render })
   let reply = JSON.parse(next(-1, new Uint8Array()))
   let bytes = 0, reads = 0
   while ('offset' in reply) {
@@ -21,7 +21,7 @@ export async function readMedia(file, open, active) {
   if (reply.source === 'nero-only') throw Error('只有 Nero 章节，缺少可核对的 QuickTime 章节轨。')
   if (reply.source === 'conflict') throw Error('QuickTime 与 Nero 章节冲突，请先确认使用哪一份。')
   if (reply.source !== 'quicktime' || !check) throw Error('未取得可核对的章节。')
-  return {check, info:reply}
+  return {check, draft, info:reply}
 }
 
 // Compact display only. Preserve exact fractional seconds for reports.
