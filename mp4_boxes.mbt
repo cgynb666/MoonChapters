@@ -186,6 +186,12 @@ fn MpTrack::duration(
   if origin >= self.raw || (chapter && origin != 0L) {
     return None
   }
+  if self.kind == "vide" {
+    let grid = self.video_grid(scale, origin) catch { Input(_) => Some(false) }
+    if grid is Some(valid) {
+      return if valid { Some(mp_time(self.shown, scale)) } else { None }
+    }
+  }
   let remaining = BigInt::from_int64(self.raw - origin) *
     BigInt::from_int64(scale)
   let displayed = BigInt::from_int64(self.shown) * BigInt::from_int64(self.hz)
