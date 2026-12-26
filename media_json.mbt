@@ -91,10 +91,14 @@ fn timing_json(t : Mp4Timing?) -> Json {
 pub fn MediaDiff::to_json(self : MediaDiff) -> Json {
   let tables : Array[Json] = self.tables.map(fn(t) {
     let pairs : Array[Json] = t.pairs.map(fn(p) {
+      let group : Json = match p.group {
+        Some(id) => @json.ToJson::to_json(id)
+        None => Json::null()
+      }
       {
         "before": p.before,
         "after": p.after,
-        "group": @json.ToJson::to_json(p.group),
+        "group": group,
         "title_differs": p.title_differs,
         "delta_s": media_stamp(Some(p.delta)),
         "timing": timing_json(Some(p.timing)),
@@ -102,13 +106,17 @@ pub fn MediaDiff::to_json(self : MediaDiff) -> Json {
         "end_timing": timing_json(p.end_timing),
       }
     })
+    let error : Json = match t.pairing_error {
+      Some(message) => @json.ToJson::to_json(message)
+      None => Json::null()
+    }
     {
       "before": table_key(t.before),
       "after": table_key(t.after),
       "pairs": pairs,
       "unmatched_before": t.unmatched_before,
       "unmatched_after": t.unmatched_after,
-      "pairing_error": @json.ToJson::to_json(t.pairing_error),
+      "pairing_error": error,
     }
   })
   {

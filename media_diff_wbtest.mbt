@@ -93,6 +93,7 @@ test "recovery after omission, ambiguity and missing evidence do not become appr
     r.tables[0].pairs[1].group == Some(2) &&
     r.tables[0].pairs[2].group == Some(2),
   )
+  assert_true(r.to_json().stringify().contains("\"group\":2"))
   let empty = sample_media([], nero=false)
   assert_true(
     compare_media(empty, empty).needs_review &&
@@ -114,6 +115,18 @@ test "recovery after omission, ambiguity and missing evidence do not become appr
   assert_true(
     cross.tables[0].after is ChapterList && cross.tables[0].before is TextTrack,
   )
+}
+
+///|
+test "report evidence limits even when both files have identical Nero starts" {
+  let a = sample_media([("A", 0)])
+  let n = { ..a, quicktime: [], source: NeroOnly, }
+  let r = compare_media(n, n)
+  assert_true(!r.changed && r.needs_review && r.tables.length() == 1)
+  assert_true(r.tables[0].pairs[0].end_delta is None)
+  let empty = { ..a, nero: Some([]), source: Conflicting, }
+  let absent = { ..a, nero: None, }
+  assert_true(compare_media(absent, empty).sources_changed)
 }
 
 ///|

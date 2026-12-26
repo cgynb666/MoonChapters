@@ -151,6 +151,7 @@ fn compare_table(
 fn Mp4Audit::uncertain(self : Mp4Audit) -> Bool {
   self.source is Conflicting ||
   self.source is NoChapters ||
+  self.source is NeroOnly ||
   self.playback is None ||
   !self.zero_qt.is_empty() ||
   !self.nonincreasing_nero.is_empty() ||
@@ -185,6 +186,7 @@ pub fn compare_media(original : Mp4Audit, processed : Mp4Audit) -> MediaDiff {
     _ => None
   }
   let sources_changed = a.is_empty() != b.is_empty() ||
+    (original.nero is None) != (processed.nero is None) ||
     c.is_empty() != d.is_empty()
   let mut changed = sources_changed || (playback_delta is Some(t) && t.n != 0N)
   let mut needs_review = original.uncertain() ||
