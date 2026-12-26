@@ -26,6 +26,29 @@ with tempfile.TemporaryDirectory() as tmp:
         assert str(tmp).encode() not in p.stdout
         return [json.loads(line) for line in p.stdout.splitlines()]
 
+    # Follow the README on the real bundled example. Keep all output in tmp.
+    outline = '../../web/sample/moon.txt'
+    film = '../../web/sample/moon.mp4'
+    def sample(*args):
+        raw = subprocess.check_output(
+            ['moon','run','.','--target','native','--release','--',*args],cwd=root)
+        return json.loads(raw)
+
+    check = sample('--preview-toc',outline,film)
+    expected = ['峨眉月','上弦月','满月','下弦月']
+    for table in ('quicktime','nero'):
+        assert [c['start'] for c in check['before'][table]]==['0/1','6/1','10/1']
+        planned = check['planned'][table]
+        assert [c['start'] for c in planned]==['0/1','3/1','6/1','9/1']
+        assert [c['title'] for c in planned]==expected
+    fixed = Path(tmp)/'fixed.mp4'
+    result = sample('--write-toc',outline,film,fixed)
+    assert result['verified'] and result['chapters']==4
+    changed, = compare(1,root/film,fixed)
+    for table in ('quicktime','nero'):
+        assert changed['report']['processed'][table]==check['planned'][table]
+    print('README Native sample preview, write and both chapter tables verified.')
+
     a, b = movie('例题'), movie('习题')
     same, = compare(0,a,a)
     assert not same['report']['changed']
