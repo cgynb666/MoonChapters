@@ -43,7 +43,7 @@ fn emit_box(
 ///|
 fn rebuild_ticks(t : Time, hz : BigInt) -> BigInt raise Invalid {
   guard t.d > 0N && t.n >= 0N && t.n * hz % t.d == 0N else {
-    raise Input("原件章节时间无法用成片刻度精确表示")
+    raise Input("章节时间无法用成片刻度精确表示")
   }
   t.n * hz / t.d
 }
@@ -115,13 +115,13 @@ fn build_chapter_tables(
   let mut prev = 0N
   let mut prev_nero = -1N
   for i, e in entries {
-    guard e.end is Some(end) else { raise Input("原件章节缺少终点") }
+    guard e.end is Some(end) else { raise Input("章节缺少终点") }
     let start = rebuild_ticks(e.start, unit.d)
     let stop = rebuild_ticks(end, unit.d)
     let step = stop - start
     guard start == prev && step > 0N && step <= 4294967295N else {
       raise Input(
-        "原件时间轴必须从零连续递增且单章时长可表示",
+        "章节时间轴必须从零连续递增，且每章时长须在可表示范围内",
       )
     }
     prev = stop
@@ -163,7 +163,7 @@ fn build_chapter_tables(
     }
   }
   guard prev == rebuild_ticks(p, unit.d) else {
-    raise Input("原件章节未覆盖到播放末尾")
+    raise Input("章节未覆盖到播放末尾")
   }
   {
     clock: None,

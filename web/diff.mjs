@@ -10,7 +10,7 @@ export function createDiff({ createRepair, open_repair, open_rebuild, open_toc, 
   const tables = {quicktime:'QuickTime',nero:'Nero'}
   const save = $('#diff-download'), swap = $('#diff-swap'), error = $('#diff-error')
   const notes = $('#diff-notes'), groups = $('#diff-groups')
-  const resetRepair = createRepair({$,add,slots,active,open_repair, open_rebuild,open_toc,writing:()=>writing,directory,reading:()=>!!textJob || !!importError,inspect_file,feedRanges})
+  const resetRepair = createRepair({$,add,clock,slots,active,open_repair, open_rebuild,open_toc,writing:()=>writing,directory,reading:()=>!!textJob || !!importError,inspect_file,feedRanges})
   let result = ''
 
   function describe(a) {

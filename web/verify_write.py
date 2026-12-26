@@ -95,6 +95,9 @@ def exercise(page,root,url):
         expect(apply).to_be_visible()
         if new:
             expect(summary).to_contain_text('新增 QuickTime')
+        if i!=2:
+            expect(status).to_contain_text('00:03.200（16/5 秒）')
+            expect(page.locator('#repair-rows')).to_contain_text('00:03.200（16/5 秒）')
         if i==3:
             expect(page.locator('#repair-rows bdi b')).to_have_count(0)
         for width in [320,390,821,1280]:
