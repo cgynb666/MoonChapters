@@ -50,7 +50,7 @@ fn mp_test_track(
 }
 
 ///|
-fn mp_test_moov(pos : Int64, origin : Int32) -> Bytes {
+fn mp_test_moov(pos : Int64, origin : Int32, first~ : Int32 = 76) -> Bytes {
   let z = mp_be(0)
   let one = mp_be(1)
   let two = mp_be(2)
@@ -60,7 +60,14 @@ fn mp_test_moov(pos : Int64, origin : Int32) -> Bytes {
   let dref = mp_box(b"dref", [z, one, mp_box(b"url ", [one])])
   let sample = mp_box(b"text", [z, one])
   let desc = mp_box(b"stsd", [z, one, sample])
-  let times = mp_box(b"stts", [z, two, one, mp_be(76), one, mp_be(149)])
+  let times = mp_box(b"stts", [
+    z,
+    two,
+    one,
+    mp_be(first),
+    one,
+    mp_be(225 - first),
+  ])
   let runs = mp_box(b"stsc", [z, two, one, one, one, two, one, one])
   let sizes = mp_box(b"stsz", [z, z, two, mp_be(3), mp_be(4)])
   let offsets = mp_box(b"co64", [
@@ -165,6 +172,7 @@ test "Nero and QuickTime disagreement cannot silently pick titles or times" {
   }
   let plan : MpPlan = {
     playback: None,
+    track_times: [],
     nero: Some([(10133333N, "B")]),
     samples: [],
     unit: ratio(1N, 75N),

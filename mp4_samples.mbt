@@ -28,6 +28,7 @@ fn mp_times(
   table : BytesView,
   track : MpTrack,
   count : Int32,
+  audit~ : Bool,
 ) -> Array[Time] raise Invalid {
   let runs = mp_count(table, 8)
   let times = [mp_time(0L, track.hz)]
@@ -35,7 +36,9 @@ fn mp_times(
   for i in 0..<runs {
     let n = mp_num(table, 8 + i * 8, 4)
     let step = mp_num(table, 12 + i * 8, 4)
-    guard n > 0L && n <= (count + 1 - times.length()).to_int64() && step > 0L else {
+    guard n > 0L &&
+      n <= (count + 1 - times.length()).to_int64() &&
+      (audit || step > 0L) else {
       raise Input("MP4 章节时间表无效")
     }
     for _ in 0..<n.to_int() {
@@ -56,6 +59,7 @@ fn mp_times(
 fn mp_samples(
   track : MpTrack,
   media : Array[(Int64, Int64)],
+  audit~ : Bool,
 ) -> Array[MpSample] raise Invalid {
   let minf = mp_boxes(track.media.need("minf"))
   let dref = mp_boxes(minf.need("dinf")).need("dref")
@@ -75,7 +79,7 @@ fn mp_samples(
   let sizes = st.need("stsz")
   let fixed = mp_num(sizes, 4, 4)
   let count = mp_count(sizes, if fixed == 0L { 4 } else { 0 }, base=12)
-  let times = mp_times(st.need("stts"), track, count)
+  let times = mp_times(st.need("stts"), track, count, audit~)
   let (offsets, width) = match (st.optional("stco"), st.optional("co64")) {
     (Some(a), None) => (a, 4)
     (None, Some(b)) => (b, 8)

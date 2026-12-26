@@ -18,6 +18,16 @@ pub fn open_media_with_draft(
 }
 
 ///|
+#export_name("open_audit_media")
+pub fn open_audit_media(
+  size : Double,
+  ready : ((String, Bool) -> String) -> Unit,
+  draft : ((Bool) -> String) -> Unit,
+) -> (Double, Bytes) -> String {
+  @probe_js.open_audit_media(size, ready, draft)
+}
+
+///|
 #export_name("check_json")
 pub fn check_json(toc : String, ff : String, nearest : Bool) -> String {
   @moonchapters.check_json(toc, ff, nearest)

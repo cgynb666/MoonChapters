@@ -24,7 +24,17 @@ pub struct Mp4Info {
 }
 
 ///|
+/// Duration evidence per enabled audio/video track, in movie time.
+/// None means the edit or duration could not be verified.
+pub struct Mp4TrackTime {
+  id : Int64
+  kind : String
+  duration : Time?
+}
+
+///|
 priv struct MpPlan {
+  track_times : Array[Mp4TrackTime]
   playback : Time?
   nero : Array[(BigInt, String)]?
   samples : Array[MpSample]
@@ -35,6 +45,7 @@ priv struct MpPlan {
 fn mp_plan(
   b : BytesView,
   media : Array[(Int64, Int64)],
+  audit~ : Bool = false,
 ) -> MpPlan raise Invalid {
   let movie = mp_boxes(b)
   guard movie.optional("mvex") is None else {
@@ -45,7 +56,7 @@ fn mp_plan(
   let mut reference = None
   let mut playback : Time? = None
   let mut uncertain = false
-  let mut active = false
+  let track_times : Array[Mp4TrackTime] = []
   for item in movie.items {
     if item.0 != "trak" {
       continue
@@ -65,7 +76,8 @@ fn mp_plan(
       }
       continue
     }
-    active = true
+    let duration = track.duration(scale, false)
+    track_times.push({ id: track.id, kind: track.kind, duration, })
     if track.refs is Some(r) {
       guard r.length() == 4 else {
         raise Input("不支持多个 MP4 章节引用")
@@ -76,7 +88,7 @@ fn mp_plan(
       }
       reference = Some(id)
     }
-    match track.duration(scale, false) {
+    match duration {
       None => uncertain = true
       Some(t) => {
         if playback is Some(old) && (old.n != t.n || old.d != t.d) {
@@ -86,7 +98,7 @@ fn mp_plan(
       }
     }
   }
-  guard active && !media.is_empty() else {
+  guard !track_times.is_empty() && !media.is_empty() else {
     raise Input("MP4 没有可用的音视频轨或媒体数据")
   }
   if uncertain {
@@ -98,7 +110,7 @@ fn mp_plan(
     nero = Some(mp_nero(c))
   }
   guard reference is Some(id) else {
-    return { playback, nero, samples: [], unit: mp_time(1L, 1L), }
+    return { track_times, playback, nero, samples: [], unit: mp_time(1L, 1L), }
   }
   guard tracks.search_by(fn(t) { t.id == id }) is Some(index) else {
     raise Input("MP4 章节引用指向缺失的轨道")
@@ -112,35 +124,57 @@ fn mp_plan(
   guard ch.duration(scale, true) is Some(_) else {
     raise Input("无法确定 MP4 章节编辑后的时间轴")
   }
-  { playback, nero, samples: mp_samples(ch, media), unit: mp_time(1L, ch.hz), }
+  {
+    track_times,
+    playback,
+    nero,
+    samples: mp_samples(ch, media, audit~),
+    unit: mp_time(1L, ch.hz),
+  }
+}
+
+///|
+/// Agreement between sources is separate from validity within each source.
+fn MpPlan::source(self : MpPlan, entries : Array[Entry]) -> Mp4Source {
+  if entries.is_empty() {
+    if self.nero is Some(n) && !n.is_empty() {
+      return NeroOnly
+    }
+    return NoChapters
+  }
+  if self.nero is Some(n) {
+    if n.length() != entries.length() {
+      return Conflicting
+    }
+    for i, x in n {
+      // Compare at the coarser precision. Older muxers round QuickTime
+      // samples to milliseconds but keep Nero times in 100 ns units.
+      if entries[i].title != x.1 || !mp_close(entries[i].start, x.0, self.unit) {
+        return Conflicting
+      }
+    }
+  }
+  QuickTime
 }
 
 ///|
 fn MpPlan::finish(self : MpPlan, entries : Array[Entry]) -> Mp4Info {
   let playback = self.playback
-  if entries.is_empty() {
-    let source = if self.nero is Some(n) && !n.is_empty() {
-      NeroOnly
-    } else {
-      NoChapters
-    }
+  let source = self.source(entries)
+  guard source is QuickTime else {
     return { source, playback, chapters: [], tail_delta: None, }
   }
-  if self.nero is Some(n) {
-    let mut conflict = n.length() != entries.length()
-    for i, x in n {
-      if conflict {
-        break
+  // Adjacent half-tick windows touch. Even matching starts can coincide.
+  if self.nero is Some(rows) {
+    for i = 1; i < rows.length(); i = i + 1 {
+      if rows[i].0 <= rows[i - 1].0 {
+        return {
+          source: Conflicting,
+          playback,
+          chapters: [],
+          tail_delta: None,
+        }
       }
-      let a = entries[i].start
-      // Compare at the coarser precision. Older muxers round QuickTime
-      // samples to milliseconds but keep Nero times in 100 ns units.
-      let diff = (a.n * 10000000N - x.0 * a.d).abs()
-      conflict = entries[i].title != x.1 ||
-        (diff > a.d && diff * 2N * self.unit.d > 10000000N * a.d)
-    }
-    if conflict {
-      return { source: Conflicting, playback, chapters: [], tail_delta: None, }
     }
   }
   let tail_delta = match (playback, entries[entries.length() - 1].end) {
@@ -155,7 +189,7 @@ priv enum MpPhase {
   Header(Mp4Range)
   Movie(Mp4Range)
   Titles(MpPlan, Array[Entry])
-  Complete(Mp4Info)
+  Complete(MpPlan, Array[Entry])
   Failed
 }
 
@@ -163,6 +197,7 @@ priv enum MpPhase {
 /// Single-file scanner. The host controls I/O and can discard a probe to cancel.
 pub struct Mp4Probe {
   priv size : Int64
+  priv auditing : Bool
   priv mut phase : MpPhase
   priv mut headers : Int32
   priv mut ftyp : Bool
@@ -172,11 +207,24 @@ pub struct Mp4Probe {
 
 ///|
 pub fn Mp4Probe::new(size : Int64) -> Mp4Probe raise Invalid {
+  Mp4Probe::init(size, false)
+}
+
+///|
+/// Opt-in inspection. Zero durations may be read as evidence only.
+/// Use audit() for observations. finish() still rejects zero durations.
+pub fn Mp4Probe::new_audit(size : Int64) -> Mp4Probe raise Invalid {
+  Mp4Probe::init(size, true)
+}
+
+///|
+fn Mp4Probe::init(size : Int64, auditing : Bool) -> Mp4Probe raise Invalid {
   guard size >= 8L && size <= 9007199254740991L else {
     raise Input("MP4 文件长度无效")
   }
   {
     size,
+    auditing,
     phase: Header({ offset: 0L, length: 8, }),
     headers: 0,
     ftyp: false,
@@ -190,7 +238,7 @@ pub fn Mp4Probe::request(self : Mp4Probe) -> Mp4Range? {
   match self.phase {
     Header(range) | Movie(range) => Some(range)
     Titles(plan, entries) => Some(plan.samples[entries.length()].span)
-    Complete(_) | Failed => None
+    Complete(_, _) | Failed => None
   }
 }
 
@@ -254,9 +302,9 @@ pub fn Mp4Probe::feed(
   self.phase = match phase {
     Header(range) => self.header(range, bytes[:])
     Movie(_) => {
-      let plan = mp_plan(bytes[:], self.media)
+      let plan = mp_plan(bytes[:], self.media, audit=self.auditing)
       if plan.samples.is_empty() {
-        Complete(plan.finish([]))
+        Complete(plan, [])
       } else {
         Titles(plan, [])
       }
@@ -276,7 +324,7 @@ pub fn Mp4Probe::feed(
         scale: Some(plan.unit),
       })
       if entries.length() == plan.samples.length() {
-        Complete(plan.finish(entries))
+        Complete(plan, entries)
       } else {
         Titles(plan, entries)
       }
@@ -287,8 +335,11 @@ pub fn Mp4Probe::feed(
 
 ///|
 pub fn Mp4Probe::finish(self : Mp4Probe) -> Mp4Info raise Invalid {
-  guard self.phase is Complete(info) else {
+  guard self.phase is Complete(plan, entries) else {
     raise Input("MP4 读取尚未完成或已失败")
   }
-  info
+  guard !self.auditing || !entries.any(mp_zero) else {
+    raise Input("MP4 章节时间表无效")
+  }
+  plan.finish(entries.copy())
 }
