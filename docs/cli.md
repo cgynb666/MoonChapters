@@ -1,6 +1,6 @@
 # 文本命令行、匹配规则与测试
 
-[项目首页](../README.md) · [在线演示](https://cgynb666.github.io/MoonChapters/) · [媒体写入](media.md) · [Native 批量示例](library.md#比较两份审计结果与批量处理仓库源码)
+[项目首页](../README.md) · [在线演示](https://cgynb666.github.io/MoonChapters/) · [媒体写入](media.md) · [Native 批量示例](library.md#比较两份审计结果与批量处理)
 
 ## 快速开始
 
@@ -76,4 +76,4 @@ python -B web/verify_write.py
 python -B web/verify_sample.py
 ```
 
-最后一条会在断网 Chrome 中生成并下载月相样片的修复副本，同时检查篡改拦截、下载保护和关闭体验后的编辑状态。Native 用法另见[独立消费端](library.md#比较两份审计结果与批量处理仓库源码)。
+最后一条会在断网 Chrome 中生成并下载月相样片的修复副本，同时检查篡改拦截、下载保护和关闭体验后的编辑状态。Native 用法另见[独立消费端](library.md#比较两份审计结果与批量处理)。

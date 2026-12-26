@@ -39,7 +39,17 @@
 
 核心库用 MoonBit 实现[分数时间](time.mbt)、[按顺序匹配并保留全部最优候选](align.mbt)、[容器审计](mp4_audit.mbt)与[重建计划](rebuild.mbt)。宿主按请求读取字节、生成副本并校验。核心库不调用 FFmpeg。
 
-**版本范围**　已发布的 Mooncakes `cgynb666/moonchapters@0.1.0` 提供文字目录、FFmetadata、CUE 和匹配接口。媒体审计、写入与重建请使用本仓库源码。[公开接口清单](pkg.generated.mbti) 对应当前仓库。
+### 安装 MoonBit 库
+
+在自己的 MoonBit 模块根目录运行下面的命令。
+
+```sh
+moon add cgynb666/moonchapters@0.2.0
+```
+
+[Mooncakes 0.2.0](https://mooncakes.io/docs/cgynb666/moonchapters) 在 0.1.0 的目录、FFmetadata、CUE 和匹配功能上，新增媒体审计、双文件对照、目录草稿及章节修复与重建接口。库负责解析与制定写入计划，调用方负责文件读写和副本校验。参见[可运行的测试](docs/library.md#在-moonbit-中调用)与[公开接口](pkg.generated.mbti)。
+
+以下 CLI 和 Native 示例使用仓库内的脚本与样片，请在克隆仓库后运行。
 
 ### 复现课程目录核对
 
@@ -63,7 +73,7 @@ moon run . --target native --release -- --preview-toc ../../web/sample/moon.txt 
 moon run . --target native --release -- --write-toc ../../web/sample/moon.txt ../../web/sample/moon.mp4 fixed.mp4
 ```
 
-输出应包含 `"verified":true` 和 `"chapters":4`。已有同名文件会被拒绝。失败或中断时请勿使用残留副本。详见 [Native 消费端](examples/media_batch) 和 [批量对照](docs/library.md#比较两份审计结果与批量处理仓库源码)。
+输出应包含 `"verified":true` 和 `"chapters":4`。已有同名文件会被拒绝。失败或中断时请勿使用残留副本。详见 [Native 消费端](examples/media_batch) 和 [批量对照](docs/library.md#比较两份审计结果与批量处理)。
 
 ## 如何验证无损修复
 
@@ -72,7 +82,7 @@ moon run . --target native --release -- --write-toc ../../web/sample/moon.txt ..
 | 验证对象 | 验证结果与范围 |
 | --- | --- |
 | [内置合成样片](web/verify_sample.py) | 两套表均从 3 章改为 4 章。144 个视频包、564 个静音音频包逐包一致，FFmpeg 完整解码通过 |
-| [完整 CC0 视频](docs/media.md#按原件重建全部章节仓库源码实验性) | 本地用修改首章标题的参照做重建，600 个视频包、939 个音频包逐包一致，完整解码通过 |
+| [完整 CC0 视频](docs/media.md#按原件重建全部章节实验性) | 本地用修改首章标题的参照做重建，600 个视频包、939 个音频包逐包一致，完整解码通过 |
 | 4 份有声书稀疏缓存 | 共 59 章，核验索引、标题、时间和交错布局。缺少音频主体，未验证音频完整性与播放效果 |
 
 媒体写入仍为实验功能，仅限通过结构检查的非分片、单个本地 `mdat` 文件。仅含 Nero、时长无法核实、数据区重叠或时间刻度无法精确表示时会停止。4 GiB 边界只做过模拟测试。上表不能推算任意文件或播放器的兼容率。
