@@ -11,6 +11,7 @@ const fixtures = {
 }
 const core = read('../_build/js/release/build/js/js.js')
 const main = read('app.mjs')
+  .replace('./diff.mjs', 'data:text/javascript;base64,' + Buffer.from(read('diff.mjs')).toString('base64'))
   .replace('./media.mjs', 'data:text/javascript;base64,' + Buffer.from(read('media.mjs')).toString('base64'))
   .replace('./core.js', 'data:text/javascript;base64,' + Buffer.from(core).toString('base64'))
   .replace('/*fixtures*/null', () => JSON.stringify(fixtures).replaceAll('<', '\\u003c'))
