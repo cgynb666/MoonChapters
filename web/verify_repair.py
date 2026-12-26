@@ -11,16 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def build(root):
-    def fixture(name, title='例题', start=1000, flags='+faststart'):
+    def fixture(name, title='例题', start=1000, flags='+faststart', seconds=3):
         path = root / name
         meta = root / 'repair.ffmeta'
         meta.write_text(';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\n'
                         f'END={start}\ntitle=开场\n[CHAPTER]\nTIMEBASE=1/1000\n'
                         f'START={start}\nEND=3000\ntitle={title}\n', encoding='utf8')
         cmd = ['ffmpeg','-nostdin','-v','error','-n','-f','lavfi','-i',
-               'anullsrc=r=48000:cl=mono:d=3']
+               f'anullsrc=r=48000:cl=mono:d={seconds}']
         if path.suffix == '.mp4':
-            cmd += ['-f','lavfi','-i','testsrc2=s=160x90:r=25:d=3',
+            cmd += ['-f','lavfi','-i',f'testsrc2=s=160x90:r=25:d={seconds}',
                     '-i',meta,'-map','1:v','-map','0:a','-map','0:a',
                     '-disposition:a:0','default','-disposition:a:1','default',
                     '-map_chapters','2','-c:v','libx264','-bf','0']
@@ -40,6 +40,15 @@ def build(root):
     (root/'both.mp4').write_bytes(good.replace(old,new))
     fixture('long.mp4','例题一')
     fixture('shift.mp4',start=1100)
+    fixture('different-duration.mp4','习题',seconds=10)
+    # A non-unit edit rate on the video track makes playback uncertain.
+    unknown = bytearray(good)
+    elst = unknown.index(b'elst')+4
+    width = 4 if unknown[elst]==0 else 8
+    rate = elst+8+2*width
+    assert unknown[rate:rate+4]==(65536).to_bytes(4,'big')
+    unknown[rate:rate+4]=(32768).to_bytes(4,'big')
+    (root/'unknown.mp4').write_bytes(unknown)
     for name,flags in [('audio.m4b',''),('qt-only.m4a','+disable_chpl')]:
         p = fixture(name,flags=flags)
         assert p.read_bytes().count(old)==(2 if name.endswith('m4b') else 1)
@@ -131,12 +140,18 @@ def exercise(page,root,url):
         success(name,'bad-'+name,'original',name,count)
     for a,b,message in [('long','both','字节'),('shift','both','起止时间'),
                         ('original','original','无需生成'),('qt','both','冲突'),
+                        ('original','different-duration','播放时长不同'),
                         ('original','overlap','重叠')]:
         load(a+'.mp4',b+'.mp4')
         preview('original')
         expect(status).to_contain_text(message)
         expect(save).to_be_hidden()
         expect(apply).to_be_hidden()
+
+    load('unknown.mp4','both.mp4')
+    preview('original')
+    expect(status).to_contain_text('播放时长未能核对')
+    expect(apply).to_be_visible()
 
     load('original.mp4','both.mp4')
     preview('original')

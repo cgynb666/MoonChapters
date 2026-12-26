@@ -102,3 +102,24 @@ test "internal title conflicts require a compatible time map" {
     assert_false(ok)
   }
 }
+
+///|
+test "matching chapter times do not override unequal known playback durations" {
+  let a = sample_media([("A", 0), ("B", 1000)])
+  let b = sample_media([("A", 0), ("C", 1000)])
+  let longer = { ..b, playback: Some(ratio(40001N, 1000N)), }
+  for pair in [(a, longer), (longer, a)] {
+    let accepted = try {
+      ignore(repair_source(pair.0, Original(pair.1)))
+      true
+    } catch {
+      Input(_) => false
+    }
+    assert_false(accepted)
+  }
+  let unknown = { ..b, playback: None, }
+  assert_true(repair_source(a, Original(unknown))[1].title == "C")
+  assert_true(repair_source(unknown, Original(a))[1].title == "B")
+  assert_true(repair_source(a, Original(b))[1].title == "C")
+  assert_true(repair_source(longer, UseQuickTime)[1].title == "C")
+}

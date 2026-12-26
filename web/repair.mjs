@@ -92,7 +92,9 @@ export function createRepair({$, add, slots, active, open_repair, inspect_file, 
         add(line,'bdi','','改为 · '+e.title)
         add(line,'small','','偏移 '+e.offset+' · '+e.length+' 字节')
       }
-      status.textContent='共 '+plan.edits.length+' 处。请核实依据和改动，确认后将完整读取成片与副本，逐字节校验。'
+      const uncertain=basis.value==='original' && (!a?.audit.playback || !b.audit.playback)
+      const check=uncertain ? '播放时长未能核对，请先人工确认剪辑版本。' : ''
+      status.textContent=check+'共 '+plan.edits.length+' 处。请核实依据和改动，确认后将完整读取成片与副本，逐字节校验。'
       stop.hidden=true
       apply.hidden=false
     } catch (err) { if (current()) failed(err) }

@@ -126,6 +126,13 @@ fn repair_source(
         r.quicktime.length() == qt.length() else {
         raise Input("原件章节不足、存在冲突或章数不同")
       }
+      if r.playback is Some(original) &&
+        a.playback is Some(processed) &&
+        original.n * processed.d != processed.n * original.d {
+        raise Input(
+          "原件与成片的播放时长不同，请核实剪辑版本并重新选择原件",
+        )
+      }
       for i, e in qt {
         guard same_boundaries(e, r.quicktime[i]) else {
           raise Input(
