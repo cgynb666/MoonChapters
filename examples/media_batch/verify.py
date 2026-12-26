@@ -68,6 +68,19 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not check['report']['sources_changed']
     for key in ['quicktime','nero']:
         assert check['report']['processed'][key]==qt_plan['planned'][key]
+    # A complete two-second reference may extend a short text track.
+    short = Path(tmp)/'short.m4b'
+    meta = short.with_suffix('.ffmeta')
+    meta.write_text(';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1976\ntitle=Short\n',encoding='utf8')
+    subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i',
+                    'anullsrc=r=48000:cl=mono:d=2','-i',meta,'-map','0:a',
+                    '-map_chapters','1','-c:a','aac',short],check=True)
+    preview, = compare(0,'--preview-rebuild',a,short)
+    assert preview['planned']['extended_tail'] and preview['planned']['chapter_regions']==1
+    extended = Path(tmp)/'extended.m4b'
+    compare(0,'--rebuild',a,short,extended)
+    compare(0,a,extended)
+    print('Native short track extension verified.')
     print('Native input order and QT-only output verified.')
     print('Native preview, rebuild, read-back and exclusive creation passed.')
     print('Native range I/O, UTF-8 paths, batch isolation and exit codes passed.')

@@ -96,3 +96,75 @@ test "Nero title byte and count limits are enforced without truncation" {
     assert_true(qt.nero is None && qt.expected.length() == r.quicktime.length())
   }
 }
+
+///|
+test "chapter runs use physical order and never merge across AV bytes" {
+  let z = mp_time(0L, 1L)
+  fn sample(at : Int64) -> MpSample {
+    { span: { offset: at, length: 8, }, start: z, end: z, }
+  }
+  let runs = chapter_regions([sample(40L), sample(8L), sample(0L), sample(96L)])
+  assert_true(
+    runs.length() == 3 && runs[0].length == 16 && runs[2].offset == 96L,
+  )
+  let bad = try {
+    ignore(chapter_regions([sample(39L), sample(32L)]))
+    false
+  } catch {
+    Input(_) => true
+  }
+  assert_true(bad)
+}
+
+///|
+test "chapter end fields keep their own clocks, widths and suffixes" {
+  let c : ChapterClock = { movie_ticks: 3000L, track_ticks: 144000L, }
+  let wide = mp_join([
+    mp_be(16777216),
+    Bytes::make(24, 0),
+    mp_be(0),
+    mp_be(1),
+    b"tail",
+  ])
+  let out = retime_chapter("tkhd", wide[:], c)
+  assert_true(
+    mp_num(out[:], 28, 8) == 3000L && out[36:].equal_to_bytes(b"tail"),
+  )
+  let short = Bytes::make(20, 0)
+  let m = retime_chapter("mdhd", short[:], c)
+  assert_true(mp_num(m[:], 16, 4) == 144000L)
+  let edit = mp_join([mp_be(0), mp_be(1), mp_be(2), mp_be(0), mp_be(65536)])
+  let e = retime_chapter("elst", edit[:], c)
+  assert_true(mp_num(e[:], 8, 4) == 3000L && mp_num(e[:], 16, 4) == 65536L)
+  let overflow = try {
+    ignore(retime_chapter("mdhd", short[:], { ..c, track_ticks: 4294967295L, }))
+    false
+  } catch {
+    Input(_) => true
+  }
+  assert_true(overflow)
+}
+
+///|
+test "accept only known local media headers and simple movie tags" {
+  let a = sample_media([("A", 0)])
+  let data = rebuild_data(a, a, ratio(1N, 1000N))
+  let map : Relocation = { first: 40L, end: 80L, shift: 0L, delta: 0L, }
+  let header = mp_box(b"hdlr", [mp_be(0), b"dhlr", b"url ", Bytes::make(12, 0)])
+  let headers = mp_join([header, mp_box(b"nmhd", [mp_be(0)])])
+  assert_true(rebuild_children("minf", headers[:], true, data, map) == headers)
+  for
+    part in [
+      mp_box(b"nmhd", [mp_be(1)]),
+      mp_box(b"hdlr", [mp_be(0)]),
+      mp_box(b"saio", [mp_be(0)]),
+    ] {
+    let bad = try {
+      ignore(rebuild_children("minf", part[:], true, data, map))
+      false
+    } catch {
+      Input(_) => true
+    }
+    assert_true(bad)
+  }
+}

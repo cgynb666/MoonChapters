@@ -81,7 +81,7 @@ def verify(root):
             '1', '-c:v', 'copy', '-movflags', flags, target)
         expect_file(target, 15-cut, end-(15-cut))
 
-    # Keep chapters when B-frame offsets prevent verifying the presentation end.
+    # A complete CFR permutation proves the untrimmed presentation end.
     bframes = root / 'reordered.mp4'
     meta.write_text(';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1\nSTART=0\nEND=5\ntitle=Intro\n'
                     '[CHAPTER]\nTIMEBASE=1/1\nSTART=5\nEND=15\ntitle=End\n', encoding='utf-8')
@@ -92,7 +92,16 @@ def verify(root):
     reordered = probe(bframes)
     assert reordered.get('source') == 'quicktime', reordered
     assert Fraction(reordered['chapters'][-1]['end']) == 15, reordered
-    assert reordered['playback'] is None and reordered['tail_delta'] is None, reordered
+    assert reordered['playback']=='10/1' and reordered['tail_delta']=='5/1', reordered
+    # Offset a run by a fraction of a frame. Chapters remain readable.
+    bad = bytearray(bframes.read_bytes())
+    index = bad.index(b'ctts') + 16
+    bad[index+3] ^= 1
+    uncertain = root / 'uncertain.mp4'
+    uncertain.write_bytes(bad)
+    broken = probe(uncertain)
+    assert broken['chapters']==reordered['chapters']
+    assert broken['playback'] is None and broken['tail_delta'] is None, broken
 
     audio = root / 'chapter.m4b'
     meta.write_text(';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/75\nSTART=0\nEND=76\ntitle=开场\n'

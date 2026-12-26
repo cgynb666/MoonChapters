@@ -129,6 +129,7 @@ fn repair_layout(
   b : BytesView,
   base : Int64,
   plan : MpPlan,
+  replace_table~ : Bool = false,
   media : Array[(Int64, Int64)],
 ) -> Array[Int64] raise Invalid {
   guard !plan.samples.is_empty() && media.length() == 1 else {
@@ -157,7 +158,9 @@ fn repair_layout(
   }
   guard texts == 1 else { raise Input("修复仅支持一个章节轨") }
   let offsets = []
-  if plan.nero is Some(rows) {
+  // Byte offsets are only needed for in-place-sized patches. Rebuilding
+  // replaces the entire validated chpl, including any outer title whitespace.
+  if !replace_table && plan.nero is Some(rows) {
     let c = mp_boxes(movie.need("udta"), udta=true).need("chpl")
     let mut pos = if c[0] == 0 { 5 } else { 9 }
     for row in rows {

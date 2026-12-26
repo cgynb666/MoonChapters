@@ -85,13 +85,16 @@ async function rebuildCopy(file, plan, current, progress) {
 
 export function createRepair({$, add, slots, active, open_repair, open_rebuild, inspect_file, feedRanges}) {
   const panel=$('#repair'), basis=$('#repair-basis'), preview=$('#repair-preview')
+  const summary=$('#repair-summary')
   const status=$('#repair-status'), rows=$('#repair-rows'), apply=$('#repair-apply')
   const save=$('#repair-save'), stop=$('#repair-stop')
   let version=0, plan, copy
   function reset(clear=true) {
     version++
     plan=copy=null
+    summary.replaceChildren()
     rows.replaceChildren()
+    rows.scrollTop=0
     save.hidden=apply.hidden=stop.hidden=true
     status.textContent=''
     if (clear) basis.value=''
@@ -129,7 +132,9 @@ export function createRepair({$, add, slots, active, open_repair, open_rebuild, 
         plan.output_size=result.output_size
         const old=b.audit.quicktime, target=result.quicktime
         const display=e=>e ? e.start.replace(/\/1$/,'')+' 至 '+e.end.replace(/\/1$/,'')+' 秒 · '+e.title : '—'
-        add(rows,'p','rebuild-count','成片 '+old.length+' 章 → 副本 '+target.length+' 章 · '+b.file.size.toLocaleString()+' → '+result.output_size.toLocaleString()+' 字节')
+        add(summary,'p','rebuild-count','成片 '+old.length+' 章 → 副本 '+target.length+' 章 · '+b.file.size.toLocaleString()+' → '+result.output_size.toLocaleString()+' 字节')
+        if (result.chapter_regions>1) add(summary,'p','rebuild-count','章节分散在 '+result.chapter_regions+' 段。副本将清零前面的旧章节区，在最后一段集中写入。')
+        if (result.extended_tail) add(summary,'p','rebuild-count','章节轨将延长到片尾，音视频时长不变。')
         for (let i=0;i<Math.max(old.length,target.length);i++) {
           const line=add(rows,'div','audit-line','')
           const before=display(old[i]),after=display(target[i])
@@ -150,7 +155,7 @@ export function createRepair({$, add, slots, active, open_repair, open_rebuild, 
           }
         }
         const tables=result.nero?'QuickTime 和 Nero':'QuickTime'
-        status.textContent='按序号展示 QuickTime 各章及已有 Nero 表的改动。将用原件的完整时间轴替换成片的 '+tables+' 章节。请确认是同一剪辑版本，生成后将完整读取并校验。'
+        status.textContent='共 '+rows.childElementCount+' 行，按序号列出 QuickTime 各章及已有 Nero 表的改动。标题按预览写入，去除首尾空白。将用原件的完整时间轴替换成片的 '+tables+' 章节。请确认是同一剪辑版本，生成后将完整读取并校验。'
         if (b.file.size>1024**3) {
           status.textContent+=' 成片超过 1 GiB，校验读取量约为文件大小的两倍。建议使用原生命令行 media_batch --rebuild。'
         }

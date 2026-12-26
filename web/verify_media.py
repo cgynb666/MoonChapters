@@ -401,6 +401,8 @@ def exercise(page, root):
     drop(page, root/'short.mp4', '#left')
     expect(tail).to_contain_text('距片尾 3 秒')
     drop(page, root/'reordered.mp4')
+    assert report(page)['media']['playback']=='10/1'
+    drop(page, root/'uncertain.mp4')
     expect(tail).to_contain_text('末章终点未核对')
     assert report(page)['media']['playback'] is None
     page.click('#audit summary')
