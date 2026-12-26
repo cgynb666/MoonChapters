@@ -49,6 +49,7 @@ jobs:
           # Runs verify_mp4 first and reuses its temporary movies for drag and drop.
           python -B web/verify_media.py
           python -B web/verify_repair.py
+          python -B web/verify_rebuild.py
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'cgynb666/MoonChapters'
         with:

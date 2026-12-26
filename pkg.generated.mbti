@@ -47,6 +47,24 @@ pub struct Candidate {
   delta_s : String
 }
 
+pub struct ChapterRebuild {
+  size : Int64
+  output_size : Int64
+  // private fields
+}
+pub fn ChapterRebuild::chapters(Self) -> Array[Entry]
+pub fn ChapterRebuild::edits(Self) -> Array[RebuildEdit]
+pub fn ChapterRebuild::preview_json(Self) -> @json.Json
+pub fn ChapterRebuild::verify(Self, Mp4Audit) -> Unit raise Invalid
+
+pub struct ChapterRebuildReader {
+  // private fields
+}
+pub fn ChapterRebuildReader::feed(Self, Int64, Bytes) -> Unit raise Invalid
+pub fn ChapterRebuildReader::new(Int64) -> Self raise Invalid
+pub fn ChapterRebuildReader::plan(Self, Mp4Audit) -> ChapterRebuild raise Invalid
+pub fn ChapterRebuildReader::request(Self) -> Mp4Range?
+
 pub(all) enum ChapterTable {
   TextTrack
   ChapterList
@@ -177,6 +195,12 @@ pub struct Mp4TrackTime {
   id : Int64
   kind : String
   duration : Time?
+}
+
+pub struct RebuildEdit {
+  offset : Int64
+  remove_bytes : Int64
+  replacement : Bytes
 }
 
 #derive(@json.ToJson)
