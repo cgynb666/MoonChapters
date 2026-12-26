@@ -32,6 +32,79 @@ def report(page):
     return json.loads(action.value.path().read_text(encoding='utf-8'))
 
 
+def draft_cases(page, root):
+    """Use real chapter tracks and a private mock clipboard, even on file://."""
+    page.evaluate("""() => {
+        Object.defineProperty(navigator, 'clipboard', {value: {
+            async writeText(text) {
+                if (window.deny) throw Error('denied')
+                if (window.delay) await new Promise(resolve => {window.finishCopy = resolve})
+                window.copied = text
+            }
+        }})
+    }""")
+    preview = page.locator('#draft-preview')
+    copy = page.locator('#copy-draft')
+    note = page.locator('#draft-note')
+    original = page.input_value('#left')
+    reads = page.evaluate('ranges.slice()')
+    text = '00:00 开场\n00:01 例题#1=A;B'
+    expect(page.locator('#results')).to_contain_text('尚未与独立目录核对')
+    page.click('#toggle-draft')
+    expect(preview).to_have_value(text)
+    copy.click()
+    expect(copy).to_have_text('已复制草稿')
+    assert page.evaluate('window.copied') == text
+    page.evaluate('window.deny=true')
+    copy.click()
+    expect(note).to_contain_text('已选中草稿')
+    assert preview.evaluate('e => e.selectionStart===0 && e.selectionEnd===e.value.length')
+    assert page.input_value('#left') == original and page.is_disabled('#download')
+    assert page.evaluate('ranges') == reads
+
+    # A late write must not report success on a different file.
+    page.evaluate('window.deny=false; window.delay=true')
+    copy.click()
+    page.wait_for_function('Boolean(window.finishCopy)')
+    drop(page, root/'no-chapters.mp4')
+    expect(page.locator('#media-status')).to_contain_text('未找到内嵌章节')
+    page.evaluate('window.finishCopy(); window.delay=false')
+    assert copy.is_hidden() and preview.input_value() == ''
+    expect(copy).to_have_text('复制目录草稿')
+
+    # Each of the rounding rules can cause a collision the other avoids.
+    for bad, starts in [('floor', [0, 101, 109]), ('nearest', [0, 96, 104])]:
+        meta = root/'draft.ffmeta'
+        blocks = [f'[CHAPTER]\nTIMEBASE=1/10\nSTART={a}\nEND={b}\ntitle=Chapter {i:02}\n'
+                  for i, (a, b) in enumerate(zip(starts, starts[1:]+[150]), 1)]
+        meta.write_text(';FFMETADATA1\n'+''.join(blocks), encoding='utf-8')
+        video = root/(bad+'.mp4')
+        run(*FF, '-i', root/'no-chapters.mp4', '-i', meta, '-map', '0:v',
+            '-map_chapters', '1', '-c:v', 'copy', '-movflags', '+disable_chpl', video)
+        good = 'nearest' if bad == 'floor' else 'floor'
+        page.select_option('#round', good)
+        drop(page, video)
+        expect(note).to_contain_text('仅有编号')
+        reads = page.evaluate('ranges.slice()')
+        page.click('#toggle-draft')
+        assert preview.input_value().startswith('00:00 Chapter 01\n')
+        page.select_option('#round', bad)
+        expect(note).to_contain_text('第 2、3 章')
+        assert copy.is_disabled() and preview.is_hidden() and preview.input_value() == ''
+        assert page.locator('#chapters li:visible').count() == 3
+        page.select_option('#round', good)
+        assert copy.is_enabled() and page.evaluate('ranges') == reads
+    # Preserve sample size, changing only the separator inside a real text sample.
+    multiline = root/'multiline.mp4'
+    multiline.write_bytes(video.read_bytes().replace(b'Chapter 02', b'Chapter\n02'))
+    drop(page, multiline)
+    expect(note).to_contain_text('第 2 章标题含换行')
+    assert copy.is_disabled() and preview.input_value() == ''
+    drop(page, root/'chapter.m4b')
+    expect(page.locator('#media-status')).to_contain_text('2 章')
+    assert copy.is_enabled() and preview.is_hidden()
+
+
 def exercise(page, root):
     errors, requests = [], []
     page.on('pageerror', lambda err: errors.append(str(err)[:150]))
@@ -81,6 +154,7 @@ def exercise(page, root):
     expect(status).to_contain_text('2 章')
     expect(page.locator('#chapters')).to_contain_text('开场')
     assert page.is_disabled('#run')
+    draft_cases(page, root)
     for shortcut in ('Control+Enter', 'Meta+Enter'):
         page.keyboard.press(shortcut)
         assert page.is_disabled('#download') and page.is_hidden('#to-export')
@@ -99,6 +173,8 @@ def exercise(page, root):
     drop(page, directory, '#left')
     expect(tail).to_contain_text('末章终点与片尾一致')
     expect(counts).to_contain_text('标题和起点匹配 2')
+    page.click('#toggle-draft')
+    assert page.is_visible('#draft-preview')
     page.get_by_text('成片第 2 章').click()
     assert page.evaluate("document.activeElement === document.querySelector('#chapters li:last-child')")
     with page.expect_file_chooser() as chooser:
@@ -125,9 +201,11 @@ def exercise(page, root):
     expect(page.locator('#results')).not_to_contain_text('章节表')
     page.click('#to-export')
     assert page.is_hidden('#media-panel') and page.input_value('#length') == ''
+    assert page.input_value('#draft-preview') == ''
     page.click('[data-mode=check]')
     expect(tail).to_contain_text('末章超出片尾 3 秒')
     page.click('#back-text')
+    assert page.input_value('#draft-preview') == ''
     assert page.input_value('#right') == previous and page.is_disabled('#download')
     page.fill('#left', toc)
     drop(page, root/'short.mp4', '#left')
@@ -140,6 +218,7 @@ def exercise(page, root):
                        ('truncated.m4b', 'MP4'), ('fragment.m4b', '分片')]:
         drop(page, root/name)
         expect(status).to_contain_text(text)
+        assert page.is_hidden('#copy-draft') and page.input_value('#draft-preview') == ''
         assert page.is_disabled('#run') and page.is_disabled('#download')
         assert page.is_hidden('#to-export') and not page.locator('#chapters li,.entry').count()
 
@@ -170,9 +249,18 @@ def exercise(page, root):
     page.fill('#left', '00:00 <img src=x>\n00:01 Next')
     drop(page, audio)
     expect(counts).to_contain_text('偏移 1')
+    reads = page.evaluate('ranges.slice()')
+    page.click('#toggle-draft')
+    assert page.input_value('#draft-preview') == '00:00 <img src=x>\n00:02 Next'
     assert not page.locator('img').count()
     page.select_option('#round','floor')
     expect(counts).to_contain_text('标题和起点匹配 2')
+    page.click('#copy-draft')
+    expect(page.locator('#copy-draft')).to_have_text('已复制草稿')
+    assert page.evaluate('window.copied') == '00:00 <img src=x>\n00:01 Next'
+    assert page.evaluate('ranges') == reads
+    assert report(page)['media']['chapters'][0]['title'] == '<img src=x>'
+    page.click('#toggle-draft')
     for width in (1280, 768, 390, 320):
         page.set_viewport_size({'width':width, 'height':800})
         assert page.evaluate("""() => document.documentElement.scrollWidth <= innerWidth &&
@@ -186,6 +274,7 @@ def exercise(page, root):
         page.evaluate('window.hold = true')
         drop(page, root/'trim-long.mp4')
         expect(status).to_contain_text('正在本地读取')
+        assert page.is_hidden('#copy-draft') and page.input_value('#draft-preview') == ''
         assert page.is_disabled('#download')
         if action == 'replace':
             drop(page, root/'trim.mp4')

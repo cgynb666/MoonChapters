@@ -29,6 +29,8 @@ pub fn render_ffmeta(Array[Entry], total_seconds? : @bigint.BigInt) -> String ra
 
 pub fn render_report(Report) -> String
 
+pub fn render_toc(Array[Entry], Bool) -> String raise Invalid
+
 // Errors
 pub(all) suberror Invalid {
   Input(String)

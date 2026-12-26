@@ -65,6 +65,19 @@ textarea::placeholder{color:#929fb6;-webkit-text-fill-color:#929fb6}
 #pick-media:hover,.drag #pick-media{background:#e9edff;border-color:#7084f7}
 #pick-media:not([hidden])~.code,#media-panel{height:calc(var(--height) - var(--strip));border-top:1px solid var(--thin)}
 #media-panel{display:flex;flex-direction:column}
+.editor:first-child{display:flex;flex-direction:column}
+.editor:first-child .code{flex-grow:1}
+#media-panel:has(#draft-tools:not([hidden])){height:auto}
+#media-panel:has(#draft-tools:not([hidden])) #chapters,#draft-preview{height:144px}
+#draft-preview{position:static;width:100%;padding:10px 18px;font:14px/1.8 Consolas,"Microsoft YaHei",monospace;color:var(--ink);-webkit-text-fill-color:currentColor}
+#draft-preview:focus{outline:2px solid #889eff;outline-offset:-2px}
+#draft-tools{border-top:1px solid var(--thin);padding:9px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#draft-note{font-size:12px;color:#90400e;flex:1 1 135px;overflow-wrap:anywhere}
+#draft-note:empty{display:none}
+.draft-actions{display:flex;gap:14px;margin-left:auto;align-items:center;font-size:13px}
+#copy-draft{background:#eef1ff;color:#344ed9;padding:6px 11px;border-radius:7px;font-weight:600}
+#copy-draft:enabled:hover{background:#e0e6ff}
+#copy-draft svg{width:16px;height:16px}
 #media-status,.tail{padding:10px 18px;font-size:13px;line-height:1.6;color:#4c6082;background:#f8faff;overflow-wrap:anywhere}
 #media-status{overflow:auto;flex-shrink:0;max-height:100%}
 #media-status.warn,.tail.warn{color:#90400e;background:#fff6e6}
@@ -168,6 +181,8 @@ code{background:#edf1fb;padding:2px 5px;border-radius:4px;color:#314fba}
   #media-status,#chapters li,.tail{padding:6px 12px;font-size:12px}
   #chapters li{gap:6px}
   #media-panel{height:153px}
+  #draft-tools{padding:8px 12px}
+  .draft-actions{font-size:12px}
   .numbers{padding-right:11px}
   .code pre,textarea{padding-inline:12px}
   .controls{margin:14px 0 18px;gap:10px}

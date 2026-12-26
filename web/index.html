@@ -81,6 +81,14 @@
       <div id="media-panel" hidden>
         <p id="media-status" role="status"></p>
         <ol id="chapters" aria-label="成片章节"></ol>
+        <textarea id="draft-preview" aria-label="目录草稿预览" readonly hidden wrap="off"></textarea>
+        <div id="draft-tools" hidden>
+          <p id="draft-note" role="status"></p>
+          <div class="draft-actions">
+            <button id="toggle-draft" aria-controls="draft-preview" aria-expanded="false">预览草稿</button>
+            <button id="copy-draft"><i data-i="copy"></i><span>复制目录草稿</span></button>
+          </div>
+        </div>
       </div>
       <div class="code">
         <div class="numbers" aria-hidden="true"></div><pre aria-hidden="true"></pre>
@@ -124,6 +132,8 @@
     <p>拖入一个 MP4、M4B 或 M4A。浏览器在本地按需读取文件结构和内嵌章节，不会上传或改写文件。仅支持部分非分片文件的 QuickTime 文本章节轨。没有内嵌章节时无法从画面或声音推断章节。可点「返回文本」恢复原有章节表。</p>
     <p>章节列表显示起点，下载的 JSON 保留精确分数。标题和起点匹配时，末章仍可能超过播放时长或提前结束。若播放时长无法确认，请在播放器中另行核对末尾。</p>
     <p>若封装不受支持，可在本机用 <code>ffmpeg -n -i "成片.mkv" -f ffmetadata "章节.ffmeta"</code> 提取，按实际文件名替换输入。确认章节来源后，返回文本并导入章节表。</p>
+    <h3>复制目录草稿</h3>
+    <p>读到成片章节后，可直接预览或复制每行一章的整秒目录。预览与复制都采用当前取整方式。若两章落在同一秒，可尝试切换取整。复制不会改动左侧原稿。用同一份成片的草稿核对自身，无法证明内容或跳转位置正确。</p>
     <h3>查看核对结果</h3>
     <p>点击「开始核对」或按 Ctrl / ⌘ + Enter。默认将 60.4 秒视作 01:00，选择四舍五入则将 60.5 秒视作 01:01。结果保留精确时差，点击行号可定位原文。</p>
     <h3>怎样理解同名歧义？</h3>
