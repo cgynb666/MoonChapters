@@ -11,7 +11,8 @@ fn rebuild(original : String, target : String, output : String?) -> Json raise {
   }
   let plan = reader.plan(a)
   guard output is Some(path) else {
-    let preview = @mc.compare_media(audit_file(src), a).to_json()
+    // Use the same input order as batch comparison. Only planned describes the copy.
+    let preview = @mc.compare_media(a, audit_file(src)).to_json()
     return {
       "preview": preview,
       "output_size": plan.output_size.to_double(),

@@ -151,6 +151,9 @@ export function createRepair({$, add, slots, active, open_repair, open_rebuild, 
         }
         const tables=result.nero?'QuickTime 和 Nero':'QuickTime'
         status.textContent='按序号展示 QuickTime 各章及已有 Nero 表的改动。将用原件的完整时间轴替换成片的 '+tables+' 章节。请确认是同一剪辑版本，生成后将完整读取并校验。'
+        if (b.file.size>1024**3) {
+          status.textContent+=' 成片超过 1 GiB，校验读取量约为文件大小的两倍。建议使用原生命令行 media_batch --rebuild。'
+        }
         stop.hidden=true
         apply.hidden=false
         return

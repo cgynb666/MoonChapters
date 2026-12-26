@@ -46,7 +46,11 @@
 
 **程序调用**。用 `ChapterRebuildReader::new` 和 `request` / `feed` 分段读取成片，调用 `plan(原件审计结果)`。用 `preview_json()` 查看完整输出表。按 `edits()` 的输入坐标依序替换三个区间，其余字节原样复制。调用方负责独立创建新文件、核对字节和长度，再将副本审计结果传给 `verify`。仅调用 `verify` 不会检查音视频数据区。
 
+浏览器校验会依次核对成片和副本，读取总量约为文件大小的两倍。超过 1 GiB 时建议使用原生命令行 `media_batch --rebuild`，避免长时间占用浏览器。1 GiB 是使用建议，网页不会据此拒绝重建。原生程序也会完整校验。
+
 在 [Native 示例](examples/media_batch/rebuild.mbt) 目录下执行下列命令。第一条仅预览，第二条独占新建输出文件。操作期间不要更改输入。失败或中断可能留下不完整副本，只有返回 `verified: true` 才可使用。
+
+预览 JSON 中，`preview` 与普通双文件对照使用相同参数顺序。`preview.original` 是可信原件，`preview.processed` 是待修成片，偏移为成片减原件。`planned` 才是新副本将采用的章节表。例如原件含两张表而成片只有 QuickTime，`preview.sources_changed` 为 `true`，表示两个输入的表种类不同。输出仍保留成片的单表结构，`planned.nero` 为 `null`。
 
 ```sh
 moon run . --target native --release -- --preview-rebuild "可信原件.m4b" "成片.m4b"

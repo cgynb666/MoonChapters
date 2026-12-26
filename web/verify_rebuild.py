@@ -149,8 +149,23 @@ def exercise(page,root,url):
         expect(apply).to_be_hidden()
         expect(save).to_be_hidden()
 
+    # Model a trailing 1 GiB free box for preview only, without allocating it.
+    page.evaluate("""() => {
+      const input=document.querySelector('[data-side="1"] input')
+      input.addEventListener('change',()=>{
+        const file=input.files[0], size=file.size, slice=file.slice.bind(file)
+        Object.defineProperty(file,'size',{value:size+2**30})
+        file.slice=(start,end)=>start===size && end===size+8
+          ? new Blob([new Uint8Array([64,0,0,0,102,114,101,101])])
+          : slice(start,end)
+      },{capture:true,once:true})
+    }""")
+    preview('three.m4b','original.mp4')
+    expect(apply).to_be_visible()
+    expect(status).to_contain_text('media_batch --rebuild')
     preview('book.m4b','broken.m4b')
     expect(apply).to_be_visible()
+    expect(status).not_to_contain_text('1 GiB')
     page.select_option('#repair-basis','original')
     expect(apply).to_be_hidden()
     expect(page.locator('#repair-rows')).to_be_empty()
