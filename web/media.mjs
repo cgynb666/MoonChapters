@@ -17,11 +17,17 @@ export async function readMedia(file, open, active) {
     reply = JSON.parse(next(offset, new Uint8Array(data)))
   }
   if (reply.error) throw Error(reply.error)
-  if (reply.source === 'none') throw Error('未找到内嵌章节。请确认成片是否写入了章节。')
-  if (reply.source === 'nero-only') throw Error('只有 Nero 章节，缺少可核对的 QuickTime 章节轨。')
-  if (reply.source === 'conflict') throw Error('QuickTime 与 Nero 章节冲突，请先确认使用哪一份。')
-  if (reply.source !== 'quicktime' || !check) throw Error('未取得可核对的章节。')
-  return {check, draft, info:reply}
+  const {audit, info} = reply
+  if (audit.source === 'none') throw Error('未找到内嵌章节。请确认成片是否写入了章节。')
+  if (!info) {
+    const error = audit.zero_qt.length || audit.nonincreasing_nero.length
+      ? '章节时间异常，已保留可读记录。'
+      : audit.source === 'nero-only' ? '只有 Nero 章节，缺少可核对的 QuickTime 章节轨。'
+      : 'QuickTime 与 Nero 章节冲突。'
+    return {audit, error}
+  }
+  if (info.source !== 'quicktime' || !check) throw Error('未取得可核对的章节。')
+  return {check, draft, info, audit}
 }
 
 // Compact display only. Preserve exact fractional seconds for reports.

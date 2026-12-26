@@ -34,12 +34,38 @@ pub fn open_media_with_draft(
   ready : ((String, Bool) -> String) -> Unit,
   draft : ((Bool) -> String) -> Unit,
 ) -> (Double, Bytes) -> String {
+  open_stream(size, ready, draft, false)
+}
+
+///|
+#export_name("open_audit_media")
+pub fn open_audit_media(
+  size : Double,
+  ready : ((String, Bool) -> String) -> Unit,
+  draft : ((Bool) -> String) -> Unit,
+) -> (Double, Bytes) -> String {
+  open_stream(size, ready, draft, true)
+}
+
+///|
+fn open_stream(
+  size : Double,
+  ready : ((String, Bool) -> String) -> Unit,
+  draft : ((Bool) -> String) -> Unit,
+  audit : Bool,
+) -> (Double, Bytes) -> String {
   guard valid_position(size) else {
     return fn(_, _) {
       Json::object({ "error": "MP4 文件长度必须为安全整数" }).stringify()
     }
   }
-  let state = @mc.Mp4Probe::new(size.to_int64()) catch {
+  let state = try {
+    if audit {
+      @mc.Mp4Probe::new_audit(size.to_int64())
+    } else {
+      @mc.Mp4Probe::new(size.to_int64())
+    }
+  } catch {
     @mc.Invalid::Input(message) =>
       return fn(_, _) { Json::object({ "error": message }).stringify() }
   }
@@ -65,6 +91,18 @@ pub fn open_media_with_draft(
           "length": r.length,
         }
         return request.stringify()
+      }
+      let evidence = if audit {
+        let a = state.audit()
+        let data = audit_json(a)
+        if !(a.source is QuickTime) ||
+          !a.zero_qt.is_empty() ||
+          !a.nonincreasing_nero.is_empty() {
+          return Json::object({ "audit": data, "info": Json::null() }).stringify()
+        }
+        data
+      } else {
+        Json::null()
       }
       let info = state.finish()
       if info.source is QuickTime {
@@ -103,7 +141,11 @@ pub fn open_media_with_draft(
         "playback": stamp(info.playback),
         "tail_delta": stamp(info.tail_delta),
       }
-      result.stringify()
+      if audit {
+        Json::object({ "audit": evidence, "info": result }).stringify()
+      } else {
+        result.stringify()
+      }
     } catch {
       @mc.Invalid::Input(message) => {
         failed = true

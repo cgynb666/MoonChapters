@@ -1,4 +1,4 @@
-import { check_json, export_json, open_media_with_draft } from './core.js'
+import { check_json, export_json, open_audit_media } from './core.js'
 import { readMedia, clock, tailNote } from './media.mjs'
 const fixtures = /*fixtures*/null
 const $ = selector => document.querySelector(selector)
@@ -182,7 +182,7 @@ function invalidate() {
   const needsToc = state.media && (state.sampleLeft || !left.value.trim())
   $('#run').disabled = Boolean(blocked || needsToc || pendingText.size)
   if (pendingText.size) add(results,'p','info','正在读取文本…')
-  else if (blocked) add(results,'p','info',state.media.error?'未核对。请更换成片或返回文本。':'正在读取成片章节…')
+  else if (blocked) add(results,'p','info',state.media.audit?'仅展示成片内的记录，未与目录核对。请检查上方审计结果。':state.media.error?'未核对。请更换成片或返回文本。':'正在读取成片章节…')
   else if (needsToc)
     add(results,'p','info','已提取 '+state.media.info.chapters.length+' 章，尚未与独立目录核对。请在左侧填入独立目录，再点击「开始核对」。')
   else add(results,'p','info',mode==='check'?'输入已更新，点击「开始核对」查看结果。':'输入已更新，点击「生成章节表」预览并下载。')
@@ -348,10 +348,13 @@ $('#copy').onclick = async () => {
 }
 $('#download').onclick = () => {
   if (!output) return
-  const link = document.createElement('a')
   const json = mode==='check'
-  link.download = json ? 'moonchapters-report.json' : 'chapters.ffmeta'
-  link.href = URL.createObjectURL(new Blob([output],{type:(json?'application/json':'text/plain')+';charset=utf-8'}))
+  downloadText(json ? 'moonchapters-report.json' : 'chapters.ffmeta',output,json)
+}
+function downloadText(name, text, json) {
+  const link = document.createElement('a')
+  link.download = name
+  link.href = URL.createObjectURL(new Blob([text],{type:(json?'application/json':'text/plain')+';charset=utf-8'}))
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
@@ -415,6 +418,105 @@ copyDraft.onclick = async () => {
   }
 }
 
+// The library owns pairing and precision. Never recompute differences using
+// the rounded timestamps shown in the chapter list.
+function auditSeconds(value) {
+  return value.replace(/\/1$/, '')+' 秒'
+}
+function auditRows(a) {
+  const issues = [], residuals = [], same = []
+  const qt = a.quicktime, nero = a.nero || []
+  const single = (side, id, label) => {
+    const q = side==='qt'
+    issues.push({label, q:q?id:null, n:q?null:id})
+  }
+  for (const id of a.zero_qt) single('qt',id,'时长为零')
+  for (const id of a.nonincreasing_nero) single('nero',id,'起点未递增')
+  for (const id of a.unpaired_qt) single('qt',id,'未配对')
+  for (const id of a.unpaired_nero) single('nero',id,'未配对')
+  for (const p of a.pairs) {
+    const labels = []
+    if (p.group) labels.push('候选组 '+p.group)
+    if (p.title_differs) labels.push('标题不同')
+    const when = p.delta_s.startsWith('-') ? '早 ' : '晚 '
+    if (p.timing !== 'exact') {
+      const diff = 'Nero '+when+auditSeconds(p.delta_s.replace(/^-/, ''))
+      labels.push(p.timing==='shifted' ? diff : '刻度内微差 · '+diff)
+    }
+    const target = p.group || p.title_differs || p.timing==='shifted' ? issues :
+      p.timing==='within-precision' ? residuals : same
+    target.push({q:p.quicktime,n:p.nero,label:labels.join(' · ') || '一致'})
+  }
+  if (a.pairing_error || a.source==='qt-only' || a.source==='nero-only') {
+    for (const x of qt) same.push({q:x.chapter,label:'单表记录'})
+    for (const x of nero) same.push({n:x.chapter,label:'单表记录'})
+  }
+  return [...issues,...residuals,...same]
+}
+function showAudit(media) {
+  const a = media?.audit
+  const panel = $('#audit'), alert = $('#audit-alert'), rows = $('#audit-rows')
+  const more = $('#audit-more'), save = $('#audit-save')
+  panel.hidden = !a
+  panel.open = false
+  alert.hidden = true
+  rows.replaceChildren()
+  alert.replaceChildren()
+  more.onclick = save.onclick = null
+  if (!a) return
+  const qt = a.quicktime, nero = a.nero || []
+  const blocked = !media.check
+  const items = auditRows(a)
+  const state = $('#audit-state')
+  const damaged = a.zero_qt.length || a.nonincreasing_nero.length
+  const single = a.source.endsWith('-only')
+  const summary = []
+  if (damaged) summary.push('时间异常')
+  if (a.source==='conflict') summary.push('两套记录冲突')
+  if (single) summary.push('仅一套记录')
+  if (a.pairing_error) summary.push('配对未完成')
+  state.textContent = summary.join(' · ') || '标题与起点相符'
+  state.className = 'badge '+(blocked?'shift':single?'ambiguous':'ok')
+  const scope = ['QuickTime '+qt.length+' 章 · Nero '+(a.nero ? nero.length+' 章' : '未找到')]
+  if (a.pairing_error) scope.push(a.pairing_error)
+  if (single) scope.push('缺少另一套记录，无法交叉验证')
+  if (a.nero) scope.push('Nero 仅记录起点')
+  if (!a.playback) scope.push('播放时长未确认，未核对片尾')
+  if (a.pairs.some(p=>p.group)) scope.push('同组候选不能同时成立')
+  if (!blocked && !single) scope.push('仅比较内嵌记录，内容仍需独立目录确认')
+  $('#audit-scope').textContent = scope.join('。')+'。'
+  save.onclick = () => downloadText('moonchapters-audit.json',JSON.stringify(a,null,2),true)
+  function render(parent, item) {
+    const line = add(parent,'div','audit-line','')
+    add(line,'strong','',item.label)
+    for (const [source, data, id] of [['QuickTime', qt, item.q],['Nero', nero, item.n]]) {
+      if (!id) continue
+      const x = data[id-1]
+      const cell = add(line,'div','','')
+      add(cell,'small','',source+' 第 '+id+' 章 · '+auditSeconds(x.start))
+      add(cell,'bdi','',x.title)
+    }
+  }
+  if (blocked) {
+    panel.open = true
+    alert.hidden = false
+    if (items.length) render(alert,items[0])
+    add(alert,'button','','查看全部记录 ↓').onclick = () => {
+      panel.open = true
+      panel.scrollIntoView({block:'start'})
+      panel.querySelector('summary').focus({preventScroll:true})
+    }
+  }
+  let cursor = 0
+  function page() {
+    for (const item of items.slice(cursor,cursor+32)) render(rows,item)
+    cursor += 32
+    more.hidden = cursor>=items.length
+  }
+  more.onclick = page
+  page()
+}
+
 function showSource() {
   refreshDraft()
   const media = state.media
@@ -431,6 +533,7 @@ function showSource() {
   list.replaceChildren()
   status.textContent = ''
   status.className = ''
+  showAudit(media)
   if (!media) return
   if (!media.info) {
     status.className = media.error?'warn':''
@@ -461,7 +564,7 @@ async function loadMedia(file) {
   const active = () => state.media===media
   try {
     if (!supported.test(file.name)) throw Error('请选择 MP4、M4B 或 M4A 文件。')
-    const loaded = await readMedia(file,open_media_with_draft,active)
+    const loaded = await readMedia(file,open_audit_media,active)
     if (!active()) return
     Object.assign(media,loaded)
   } catch (err) {

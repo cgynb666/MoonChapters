@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from verify_mp4 import FF, run, verify
+from verify_mp4 import FF, number, probe, rewrite, run, verify
 
 URL = (ROOT / '_build/site/index.html').as_uri()
 
@@ -30,6 +30,94 @@ def report(page):
     with page.expect_download() as action:
         page.click('#download')
     return json.loads(action.value.path().read_text(encoding='utf-8'))
+
+
+def audit_cases(page, root):
+    """Different title views, shifted Nero, strict vs diagnostic recovery."""
+    status = page.locator('#media-status')
+    rows = page.locator('#audit-rows')
+    panel = page.locator('#audit')
+    raw = (root/'chapter.m4b').read_bytes()
+    title = '例题#1=A;B'.encode()
+    assert raw.count(title) == 2 and raw.index(b'mdat') < raw.index(b'chpl')
+    q = raw.index(title)
+    n = raw.index(title, raw.index(b'chpl'))
+    replacement = '习题#1=A;B'.encode()
+
+    def download():
+        reads = page.evaluate('ranges.slice()')
+        with page.expect_download() as action:
+            page.click('#audit-save')
+        assert action.value.suggested_filename == 'moonchapters-audit.json'
+        assert page.evaluate('ranges') == reads
+        return json.loads(action.value.path().read_text(encoding='utf-8'))
+
+    for name, pos, data in [('qt-title', q, replacement), ('nero-title', n, replacement),
+                            ('nero-late', n-9, number(20000000, 8))]:
+        file = root/(name+'.m4b')
+        file.write_bytes(raw[:pos]+data+raw[pos+len(data):])
+        drop(page, file)
+        expect(status).to_contain_text('章节冲突')
+        assert panel.evaluate('el => el.open')
+        expect(rows).to_contain_text('QuickTime 第 2 章')
+        expect(rows).to_contain_text('Nero 第 2 章')
+        assert page.is_disabled('#run') and page.is_hidden('#copy-draft')
+        result = download()
+        assert file.name not in json.dumps(result)
+        assert result['source'] == 'conflict' and result['pairing_error'] is None
+        a, b = result['quicktime'][1], result['nero'][1]
+        p = result['pairs'][1]
+        assert p['quicktime'] == p['nero'] == 2 and p['group'] is None
+        assert b['end'] is None and b['scale'] == '1/10000000'
+        assert Fraction(p['delta_s']) == Fraction(b['start'])-Fraction(a['start'])
+        if name == 'nero-late':
+            assert not p['title_differs'] and p['timing'] == 'shifted'
+            expect(rows).to_contain_text('Nero 晚')
+        else:
+            assert p['title_differs']
+            assert a['title'].startswith('习题' if pos == q else '例题')
+            assert b['title'].startswith('习题' if pos == n else '例题')
+            expect(rows).to_contain_text('标题不同')
+        for width in (1280, 390, 320):
+            page.set_viewport_size({'width':width, 'height':800})
+            assert page.evaluate("""() => document.documentElement.scrollWidth <= innerWidth &&
+              [...document.querySelectorAll('#audit, .audit-line')].every(e=>e.scrollWidth<=e.clientWidth)""")
+    page.set_viewport_size({'width':1280,'height':800})
+    # Make a zero step in the chapter stts without changing the track duration.
+    def zero_step(kind, body):
+        if kind == b'stts' and int.from_bytes(body[4:8], 'big') == 2 and (
+                body[8:12] == body[16:20] == number(1)):
+            total = int.from_bytes(body[12:16], 'big') + int.from_bytes(body[20:24], 'big')
+            return kind, body[:12]+number(0)+number(1)+number(total)
+        return kind, body
+
+    zero = root/'zero-step.m4b'
+    zero.write_bytes(rewrite(raw, zero_step))
+    assert '时间表无效' in probe(zero)['error']
+    drop(page, zero)
+    expect(rows).to_contain_text('时长为零')
+    report = download()
+    assert report['zero_qt'] == [1] and report['quicktime'][1]['title'] == title.decode()
+    assert report['source'] == 'conflict' and page.is_disabled('#run')
+    assert page.is_hidden('#copy-draft') and not page.input_value('#draft-preview')
+    page.click('[data-mode=export]')
+    assert panel.is_hidden() and not rows.text_content()
+    page.click('[data-mode=check]')
+    expect(rows).to_contain_text('时长为零')
+    drop(page, root/'offset.m4b')
+    expect(status).to_contain_text('越界')
+    assert panel.is_hidden() and not rows.text_content()
+    drop(page, root/'nero.m4b')
+    expect(status).to_contain_text('只有 Nero')
+    assert download()['source'] == 'nero-only'
+    drop(page, root/'short.mp4')
+    expect(status).to_contain_text('2 章')
+    page.click('#audit summary')
+    single = download()
+    assert single['source'] == 'qt-only' and single['nero'] is None and not single['pairs']
+    page.click('#back-text')
+    assert panel.is_hidden() and not rows.text_content()
+    print('Passed source-specific audit, precision, recovery, reset and narrow layout checks.')
 
 
 def draft_cases(page, root):
@@ -222,6 +310,7 @@ def exercise(page, root):
         assert page.is_disabled('#run') and page.is_disabled('#download')
         assert page.is_hidden('#to-export') and not page.locator('#chapters li,.entry').count()
 
+    audit_cases(page, root)
     page.fill('#left', '00:00 开场\n00:01 例题#1=A;B')
     page.evaluate("""() => {
         ranges.length = 0
