@@ -44,10 +44,11 @@ jobs:
           node web/build.mjs
           python3 -m venv "$RUNNER_TEMP/browser-tests"
           source "$RUNNER_TEMP/browser-tests/bin/activate"
-          python -m pip install playwright==1.61.0
+          python -m pip install playwright==1.61.0 mutagen==1.47.0
           python web/verify.py
           # Runs verify_mp4 first and reuses its temporary movies for drag and drop.
           python -B web/verify_media.py
+          python -B web/verify_repair.py
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'cgynb666/MoonChapters'
         with:

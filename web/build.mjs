@@ -11,6 +11,7 @@ const fixtures = {
 }
 const core = read('../_build/js/release/build/js/js.js')
 const main = read('app.mjs')
+  .replace('./repair.mjs', 'data:text/javascript;base64,' + Buffer.from(read('repair.mjs')).toString('base64'))
   .replace('./diff.mjs', 'data:text/javascript;base64,' + Buffer.from(read('diff.mjs')).toString('base64'))
   .replace('./media.mjs', 'data:text/javascript;base64,' + Buffer.from(read('media.mjs')).toString('base64'))
   .replace('./core.js', 'data:text/javascript;base64,' + Buffer.from(core).toString('base64'))

@@ -255,3 +255,18 @@ code{background:#edf1fb;padding:2px 5px;border-radius:4px;color:#314fba}
   #diff .private{flex-basis:auto;order:0}
 }
 @media(max-width:380px){nav button i{display:none}}
+
+#repair{margin-bottom:16px}
+#repair small,.repair-hint{color:var(--muted);font-size:13px}
+#repair .bar small{margin-left:auto}
+.repair-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 18px 8px}
+.repair-tools select,.repair-tools button{font:inherit;color:var(--ink);padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:white;max-width:100%}
+.repair-tools #repair-preview{color:var(--blue);background:#f1f4ff;border-color:#d4dfff}
+.repair-hint,#repair-status:not(:empty){padding:0 18px 14px}
+#repair-status:not(:empty){padding-top:10px;color:#374779;overflow-wrap:anywhere}
+#repair-rows{max-height:270px;overflow:auto}
+#repair-rows .audit-line{row-gap:4px}
+#repair-rows small{grid-column:1/-1}
+#repair-rows bdi:last-of-type{color:#11684a}
+#repair .primary{margin:0 18px 18px}
+@media(max-width:420px){#repair .bar small{display:none}.repair-tools{padding-inline:12px}}

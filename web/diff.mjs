@@ -1,12 +1,13 @@
-// A slot keeps only the completed MoonBit audit and its display data.
+// Keep the original File for an optional, explicit repair preview.
 // Replacing the slot revokes any pending read before it can update the page.
-export function createDiff({ $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active }) {
+export function createDiff({ createRepair, open_repair, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active }) {
   const cards = [0,1].map(i=>$('[data-side="'+i+'"]'))
   const slots = [null,null]
   const names = ['原件','成片']
   const tables = {quicktime:'QuickTime',nero:'Nero'}
   const save = $('#diff-download'), swap = $('#diff-swap'), error = $('#diff-error')
   const notes = $('#diff-notes'), groups = $('#diff-groups')
+  const resetRepair = createRepair({$,add,slots,active,open_repair,inspect_file,feedRanges})
   let result = ''
 
   function describe(a) {
@@ -97,6 +98,7 @@ export function createDiff({ $, add, downloadText, feedRanges, inspect_file, com
     }
   }
   function paint() {
+    resetRepair()
     result = ''
     notes.replaceChildren()
     groups.replaceChildren()
@@ -128,7 +130,7 @@ export function createDiff({ $, add, downloadText, feedRanges, inspect_file, com
   }
   async function load(i,file) {
     error.textContent = ''
-    const slot = slots[i] = {name:file.name,pending:true}
+    const slot = slots[i] = {file,name:file.name,pending:true}
     const current = () => active() && slots[i]===slot
     paint()
     try {
