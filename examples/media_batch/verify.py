@@ -1,0 +1,39 @@
+"""Check the standalone native consumer in an independent workspace."""
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parent
+subprocess.run(['moon', 'build', '--target', 'native', '--release'], cwd=root, check=True)
+binaries = [p for p in (root/'_build/native/release/build').rglob('*')
+            if p.name in ('media_batch', 'media_batch.exe') and p.is_file()]
+assert len(binaries) == 1, list((root/'_build/native/release/build').rglob('*.exe'))
+
+with tempfile.TemporaryDirectory() as tmp:
+    def movie(title):
+        p = Path(tmp)/(title+' test.m4b')
+        meta = p.with_suffix('.ffmeta')
+        meta.write_text(';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1\nSTART=0\nEND=2\ntitle='+title+'\n', encoding='utf8')
+        subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i',
+                        'anullsrc=r=48000:cl=mono:d=2','-i',meta,'-map','0:a',
+                        '-map_chapters','1','-c:a','aac',p],check=True)
+        return p
+
+    def compare(status, *paths):
+        p = subprocess.run([binaries[0], *paths], capture_output=True)
+        assert p.returncode == status, (p.returncode,p.stdout[:500],p.stderr[:500])
+        assert str(tmp).encode() not in p.stdout
+        return [json.loads(line) for line in p.stdout.splitlines()]
+
+    a, b = movie('例题'), movie('习题')
+    same, = compare(0,a,a)
+    assert not same['report']['changed']
+    change, = compare(1,a,b)
+    assert change['report']['changed']
+    assert len(change['report']['tables']) == 2
+    for t in change['report']['tables']:
+        assert t['pairs'][0]['title_differs']
+    broken, good = compare(2,a,a.with_suffix('.missing'),a,b)
+    assert broken['side'] == 'processed' and good['report'] == change['report']
+    print('Native range I/O, UTF-8 paths, batch isolation and exit codes passed.')

@@ -1,0 +1,9 @@
+import {
+  "cgynb666/moonchapters" @mc,
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "-all+native"
