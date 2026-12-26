@@ -38,7 +38,11 @@ fn audit_json(a : @mc.Mp4Audit) -> Json {
       "group": @json.ToJson::to_json(p.group),
     }
   })
+  let tracks : Array[Json] = a.track_times.map(fn(t) {
+    { "id": t.id.to_double(), "kind": t.kind, "duration": stamp(t.duration) }
+  })
   {
+    "track_times": tracks,
     "source": source,
     "playback": stamp(a.playback),
     "quicktime": audit_entries(a.quicktime),

@@ -32,6 +32,7 @@ pub struct Mp4Audit {
   zero_qt : Array[Int32]
   nonincreasing_nero : Array[Int32]
   pairing_error : String?
+  track_times : Array[Mp4TrackTime]
   playback : Time?
 }
 
@@ -204,6 +205,7 @@ fn MpPlan::audit(self : MpPlan, a : Array[Entry]) -> Mp4Audit {
     zero_qt,
     nonincreasing_nero,
     pairing_error,
+    track_times: self.track_times.copy(),
     playback: self.playback,
   }
 }

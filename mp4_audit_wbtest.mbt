@@ -5,6 +5,7 @@ fn test_audit(
 ) -> Mp4Audit raise Invalid {
   let plan : MpPlan = {
     playback: None,
+    track_times: [],
     nero: rows,
     unit: ratio(1N, 1000N),
     samples: [],
@@ -38,6 +39,7 @@ test "a deletion does not shift the remaining anchors, and multiple differences 
 test "Nero minus QuickTime retains the exact signed residual and source scales" {
   let plan : MpPlan = {
     playback: None,
+    track_times: [],
     nero: Some([(10133333N, "A")]),
     unit: ratio(1N, 75N),
     samples: [],
@@ -100,6 +102,7 @@ test "repeated titles keep all alternatives and excessive ambiguity stays unpair
   }
   let plan : MpPlan = {
     playback: None,
+    track_times: [],
     nero: Some(Array::make(200, (0N, "A"))),
     unit: ratio(1N, 75N),
     samples: [],

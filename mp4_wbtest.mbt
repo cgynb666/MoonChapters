@@ -172,6 +172,7 @@ test "Nero and QuickTime disagreement cannot silently pick titles or times" {
   }
   let plan : MpPlan = {
     playback: None,
+    track_times: [],
     nero: Some([(10133333N, "B")]),
     samples: [],
     unit: ratio(1N, 75N),

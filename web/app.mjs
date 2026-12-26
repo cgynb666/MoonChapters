@@ -481,7 +481,13 @@ function showAudit(media) {
   if (a.pairing_error) scope.push(a.pairing_error)
   if (single) scope.push('缺少另一套记录，无法交叉验证')
   if (a.nero) scope.push('Nero 仅记录起点')
-  if (!a.playback) scope.push('播放时长未确认，未核对片尾')
+  if (!a.playback) {
+    const unknown = a.track_times.filter(t=>!t.duration)
+    const reason = unknown.length
+      ? '无法核实轨道 '+unknown.map(t=>t.id).join('、')+' 的时长或编辑范围'
+      : '音视频轨道的时长不一致'
+    scope.push(reason+'，未核对片尾')
+  }
   if (a.pairs.some(p=>p.group)) scope.push('同组候选不能同时成立')
   if (!blocked && !single) scope.push('仅比较内嵌记录，内容仍需独立目录确认')
   $('#audit-scope').textContent = scope.join('。')+'。'

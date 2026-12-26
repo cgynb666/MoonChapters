@@ -24,7 +24,17 @@ pub struct Mp4Info {
 }
 
 ///|
+/// Duration evidence per enabled audio/video track, in movie time.
+/// None means the edit or duration could not be verified.
+pub struct Mp4TrackTime {
+  id : Int64
+  kind : String
+  duration : Time?
+}
+
+///|
 priv struct MpPlan {
+  track_times : Array[Mp4TrackTime]
   playback : Time?
   nero : Array[(BigInt, String)]?
   samples : Array[MpSample]
@@ -46,7 +56,7 @@ fn mp_plan(
   let mut reference = None
   let mut playback : Time? = None
   let mut uncertain = false
-  let mut active = false
+  let track_times : Array[Mp4TrackTime] = []
   for item in movie.items {
     if item.0 != "trak" {
       continue
@@ -66,7 +76,8 @@ fn mp_plan(
       }
       continue
     }
-    active = true
+    let duration = track.duration(scale, false)
+    track_times.push({ id: track.id, kind: track.kind, duration, })
     if track.refs is Some(r) {
       guard r.length() == 4 else {
         raise Input("不支持多个 MP4 章节引用")
@@ -77,7 +88,7 @@ fn mp_plan(
       }
       reference = Some(id)
     }
-    match track.duration(scale, false) {
+    match duration {
       None => uncertain = true
       Some(t) => {
         if playback is Some(old) && (old.n != t.n || old.d != t.d) {
@@ -87,7 +98,7 @@ fn mp_plan(
       }
     }
   }
-  guard active && !media.is_empty() else {
+  guard !track_times.is_empty() && !media.is_empty() else {
     raise Input("MP4 没有可用的音视频轨或媒体数据")
   }
   if uncertain {
@@ -99,7 +110,7 @@ fn mp_plan(
     nero = Some(mp_nero(c))
   }
   guard reference is Some(id) else {
-    return { playback, nero, samples: [], unit: mp_time(1L, 1L), }
+    return { track_times, playback, nero, samples: [], unit: mp_time(1L, 1L), }
   }
   guard tracks.search_by(fn(t) { t.id == id }) is Some(index) else {
     raise Input("MP4 章节引用指向缺失的轨道")
@@ -114,6 +125,7 @@ fn mp_plan(
     raise Input("无法确定 MP4 章节编辑后的时间轴")
   }
   {
+    track_times,
     playback,
     nero,
     samples: mp_samples(ch, media, audit~),

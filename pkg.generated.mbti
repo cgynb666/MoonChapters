@@ -87,6 +87,7 @@ pub struct Mp4Audit {
   zero_qt : Array[Int32]
   nonincreasing_nero : Array[Int32]
   pairing_error : String?
+  track_times : Array[Mp4TrackTime]
   playback : Time?
 }
 
@@ -132,6 +133,12 @@ pub(all) enum Mp4Timing {
   Exact
   WithinPrecision
   Shifted
+}
+
+pub struct Mp4TrackTime {
+  id : Int64
+  kind : String
+  duration : Time?
 }
 
 #derive(@json.ToJson)

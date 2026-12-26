@@ -301,6 +301,13 @@ def exercise(page, root):
     drop(page, root/'reordered.mp4')
     expect(tail).to_contain_text('末章终点未核对')
     assert report(page)['media']['playback'] is None
+    page.click('#audit summary')
+    expect(page.locator('#audit-scope')).to_contain_text('未核对片尾')
+    with page.expect_download() as action:
+        page.click('#audit-save')
+    audit = json.loads(action.value.path().read_text(encoding='utf-8'))
+    assert {t['kind'] for t in audit['track_times']} == {'soun', 'vide'}
+    assert audit['playback'] is None and any(t['duration'] is None for t in audit['track_times'])
     for name, text in [('no-chapters.mp4', '未找到内嵌章节'), ('nero.m4b', '只有 Nero'),
                        ('conflict.m4b', '章节冲突'), ('subtitle.m4b', 'tx3g'),
                        ('truncated.m4b', 'MP4'), ('fragment.m4b', '分片')]:
