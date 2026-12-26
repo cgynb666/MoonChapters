@@ -227,6 +227,15 @@ pub fn TitleRepair::verify(
   self : TitleRepair,
   copy : Mp4Audit,
 ) -> Unit raise Invalid {
+  verify_repair_entries(self.expected, self.nero, copy)
+}
+
+///|
+fn verify_repair_entries(
+  expected : Array[Entry],
+  nero : Array[Entry]?,
+  copy : Mp4Audit,
+) -> Unit raise Invalid {
   fn check(rows : Array[Entry], actual : Array[Entry]) -> Unit raise Invalid {
     guard rows.length() == actual.length() else {
       raise Input("副本章数校验失败")
@@ -237,11 +246,11 @@ pub fn TitleRepair::verify(
       }
     }
   }
-  guard copy.source is QuickTime && (copy.nero is None) == (self.nero is None) else {
+  guard copy.source is QuickTime && (copy.nero is None) == (nero is None) else {
     raise Input("副本章节来源校验失败")
   }
-  check(self.expected, copy.quicktime)
-  check(self.nero.unwrap_or([]), copy.nero.unwrap_or([]))
+  check(expected, copy.quicktime)
+  check(nero.unwrap_or([]), copy.nero.unwrap_or([]))
 }
 
 ///|
