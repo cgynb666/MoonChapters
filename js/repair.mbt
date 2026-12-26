@@ -120,17 +120,48 @@ pub fn open_rebuild(
   part : (Double, Double, Bytes) -> Unit,
   ready : ((@moonchapters.Mp4Audit) -> String) -> Unit,
 ) -> (Double, Bytes) -> String {
+  plan_stream(size, Some(original), "", part, ready)
+}
+
+///|
+#export_name("open_toc")
+pub fn open_toc(
+  size : Double,
+  text : String,
+  part : (Double, Double, Bytes) -> Unit,
+  ready : ((@moonchapters.Mp4Audit) -> String) -> Unit,
+) -> (Double, Bytes) -> String {
+  plan_stream(size, None, text, part, ready)
+}
+
+///|
+fn plan_stream(
+  size : Double,
+  original : @moonchapters.Mp4Audit?,
+  text : String,
+  part : (Double, Double, Bytes) -> Unit,
+  ready : ((@moonchapters.Mp4Audit) -> String) -> Unit,
+) -> (Double, Bytes) -> String {
   guard @probe_js.valid_position(size) else {
     return fn(_, _) {
       Json::object({ "error": "MP4 文件长度必须为安全整数" }).stringify()
     }
   }
-  let reader = @moonchapters.ChapterRebuildReader::new(size.to_int64()) catch {
+  let reader = try {
+    if original is None {
+      @moonchapters.ChapterRebuildReader::for_toc(size.to_int64())
+    } else {
+      @moonchapters.ChapterRebuildReader::new(size.to_int64())
+    }
+  } catch {
     @moonchapters.Invalid::Input(msg) =>
       return fn(_, _) { Json::object({ "error": msg }).stringify() }
   }
   repair_stream(fn() { reader.request() }, (o, b) => reader.feed(o, b), () => {
-    let plan = reader.plan(original)
+    let plan = match original {
+      Some(a) => reader.plan(a)
+      None => reader.plan_toc(text)
+    }
     for e in plan.edits() {
       part(e.offset.to_double(), e.remove_bytes.to_double(), e.replacement)
     }

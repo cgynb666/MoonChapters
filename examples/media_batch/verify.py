@@ -80,6 +80,34 @@ with tempfile.TemporaryDirectory() as tmp:
     extended = Path(tmp)/'extended.m4b'
     compare(0,'--rebuild',a,short,extended)
     compare(0,a,extended)
+    plain=Path(tmp)/'无章节.m4b'
+    subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i',
+                    'anullsrc=r=48000:cl=mono:d=3.2','-c:a','aac',plain],check=True)
+    text=Path(tmp)/'目录.txt'
+    text.write_text('00:00 起点\n00:01 练习\n00:02 练习',encoding='utf8')
+    toc_out=Path(tmp)/'写入副本.m4b'
+    old=plain.read_bytes()
+    preview,=compare(0,'--preview-toc',text,plain)
+    assert preview['planned']['new_track'] and not preview['before']['quicktime']
+    assert preview['planned']['quicktime'][-1]['end']=='16/5'
+    new,=compare(0,'--write-toc',text,plain,toc_out)
+    assert new['verified'] and new['chapters']==3
+    existing=toc_out.read_bytes()
+    compare(2,'--write-toc',text,plain,toc_out)
+    compare(2,'--write-toc',text,plain,plain)
+    assert toc_out.read_bytes()==existing and plain.read_bytes()==old
+    parsed=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_chapters','-of','json',toc_out]))
+    assert [c['tags']['title'] for c in parsed['chapters']]==['起点','练习','练习']
+    text.write_text('00:00 替换',encoding='utf8')
+    replaced=Path(tmp)/'再次写入.m4b'
+    compare(0,'--write-toc',text,toc_out,replaced)
+    text.write_text('00:03 无首章',encoding='utf8')
+    rejected=Path(tmp)/'拒绝.m4b'
+    compare(2,'--write-toc',text,plain,rejected)
+    text.write_bytes(b'\xff\xfe\x00')
+    compare(2,'--write-toc',text,plain,rejected)
+    assert not rejected.exists()
+    print('Native TOC creation, replacement, ffprobe and overwrite protection verified.')
     print('Native short track extension verified.')
     print('Native input order and QT-only output verified.')
     print('Native preview, rebuild, read-back and exclusive creation passed.')

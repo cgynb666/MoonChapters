@@ -33,16 +33,31 @@ fn audit_file(file : @fs.File) -> @mc.Mp4Audit raise {
 fn main {
   let args = @env.args()
   if args.length() > 1 &&
-    (args[1] == "--preview-rebuild" || args[1] == "--rebuild") {
-    let preview = args[1] == "--preview-rebuild"
+    (
+      args[1] == "--preview-rebuild" ||
+      args[1] == "--rebuild" ||
+      args[1] == "--preview-toc" ||
+      args[1] == "--write-toc"
+    ) {
+    let preview = args[1] == "--preview-rebuild" || args[1] == "--preview-toc"
+    let toc = args[1] == "--write-toc" || args[1] == "--preview-toc"
     let mut failed = false
     let result : Json = try {
       guard args.length() == (if preview { 4 } else { 5 }) else {
         raise @mc.Invalid::Input(
-          "请提供原件、成片，写入时还需新副本路径",
+          "请提供原件或目录、成片，写入时还需新副本路径",
         )
       }
-      rebuild(args[2], args[3], if preview { None } else { Some(args[4]) })
+      rebuild(
+        args[2],
+        args[3],
+        if preview {
+          None
+        } else {
+          Some(args[4])
+        },
+        toc~,
+      )
     } catch {
       @mc.Invalid::Input(msg) => {
         failed = true
