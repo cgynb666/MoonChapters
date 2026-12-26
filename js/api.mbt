@@ -44,3 +44,21 @@ pub fn check_text(toc : String, ff : String, nearest : Bool) -> String {
 pub fn export_json(source : String, text : String, duration : String) -> String {
   @moonchapters.export_json(source, text, duration)
 }
+
+///|
+#export_name("inspect_file")
+pub fn inspect_file(
+  size : Double,
+  capture : (@moonchapters.Mp4Audit) -> Unit,
+) -> (Double, Bytes) -> String {
+  @probe_js.inspect_file(size, capture)
+}
+
+///|
+#export_name("compare_files")
+pub fn compare_files(
+  a : @moonchapters.Mp4Audit,
+  b : @moonchapters.Mp4Audit,
+) -> String {
+  @moonchapters.compare_media(a, b).to_json().stringify()
+}
