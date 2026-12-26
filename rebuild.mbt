@@ -27,6 +27,19 @@ pub fn ChapterRebuild::chapters(self : ChapterRebuild) -> Array[Entry] {
 }
 
 ///|
+/// Exact output tables, including the actual rounded Nero starts.
+pub fn ChapterRebuild::preview_json(self : ChapterRebuild) -> Json {
+  {
+    "output_size": self.output_size.to_double(),
+    "quicktime": audit_entries(self.target),
+    "nero": match self.nero {
+      Some(entries) => Json::array(audit_entries(entries))
+      None => Json::null()
+    },
+  }
+}
+
+///|
 pub fn ChapterRebuild::verify(
   self : ChapterRebuild,
   actual : Mp4Audit,

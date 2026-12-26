@@ -12,7 +12,11 @@ fn rebuild(original : String, target : String, output : String?) -> Json raise {
   let plan = reader.plan(a)
   guard output is Some(path) else {
     let preview = @mc.compare_media(audit_file(src), a).to_json()
-    return { "preview": preview, "output_size": plan.output_size.to_double() }
+    return {
+      "preview": preview,
+      "output_size": plan.output_size.to_double(),
+      "planned": plan.preview_json(),
+    }
   }
   let dest = @fs.open(path, mode=ReadWrite, create_mode=CreateNew)
   defer dest.close()

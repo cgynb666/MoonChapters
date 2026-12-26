@@ -1,5 +1,5 @@
 
-// Only small title ranges are replaced. Blob slices retain the immutable
+// Both repair paths generate new copies. Blob slices retain the immutable
 // source, and we verify the resulting object before enabling download.
 async function read(file, start, end) {
   const data = new Uint8Array(await file.slice(start,end).arrayBuffer())
@@ -44,7 +44,46 @@ async function copyAndCheck(file, plan, current, progress) {
   return copy
 }
 
-export function createRepair({$, add, slots, active, open_repair, inspect_file, feedRanges}) {
+// Verify the finished Blob against the plan, including all untouched ranges.
+// Output offsets differ from input offsets when the timeline changes size.
+async function rebuildCopy(file, plan, current, progress) {
+  const parts=[], spans=[]
+  let pos=0, written=0
+  function gap(end) {
+    if (pos<end) {
+      parts.push(file.slice(pos,end))
+      spans.push({source:pos,length:end-pos})
+    }
+  }
+  for (const {at,count,bytes} of plan.parts) {
+    if (!Number.isSafeInteger(at) || !Number.isSafeInteger(count) ||
+        at<pos || count<1 || at+count>file.size || !bytes.length)
+      throw Error('重建范围不正确。')
+    gap(at)
+    parts.push(bytes)
+    spans.push({bytes,length:bytes.length})
+    pos=at+count
+  }
+  gap(file.size)
+  const copy=new Blob(parts,{type:file.type})
+  if (copy.size!==plan.output_size) throw Error('副本大小与重建计划不符。')
+  for (const {bytes,source,length} of spans) {
+    for (let i=0;i<length;i+=4194304) {
+      const n=Math.min(4194304,length-i)
+      const [a,b]=await Promise.all([
+        bytes ? bytes.subarray(i,i+n) : read(file,source+i,source+i+n),
+        read(copy,written,written+n)
+      ])
+      if (!current()) return
+      for (let j=0;j<n;j++) if (a[j]!==b[j]) throw Error('副本与重建计划不符，已阻止下载。')
+      written+=n
+      progress(Math.floor(written*100/copy.size))
+    }
+  }
+  return copy
+}
+
+export function createRepair({$, add, slots, active, open_repair, open_rebuild, inspect_file, feedRanges}) {
   const panel=$('#repair'), basis=$('#repair-basis'), preview=$('#repair-preview')
   const status=$('#repair-status'), rows=$('#repair-rows'), apply=$('#repair-apply')
   const save=$('#repair-save'), stop=$('#repair-stop')
@@ -59,6 +98,7 @@ export function createRepair({$, add, slots, active, open_repair, inspect_file, 
     const [a,b]=slots
     panel.hidden=!b?.audit?.quicktime.length || !!a?.pending
     basis.querySelector('[value=original]').disabled=!a?.audit
+    basis.querySelector('[value=rebuild]').disabled=!a?.audit
     basis.querySelector('[value=nero]').disabled=!b?.audit?.nero?.length
     preview.disabled=!basis.value
   }
@@ -80,6 +120,41 @@ export function createRepair({$, add, slots, active, open_repair, inspect_file, 
     const current=()=>active() && key===version
     busy('正在核实标题和音视频数据的位置…')
     try {
+      if (basis.value==='rebuild') {
+        const parts=[]
+        const next=open_rebuild(b.file.size,a.handle,
+          (at,count,bytes)=>parts.push({at,count,bytes}),verify=>{if(current()) plan={verify,parts}})
+        const result=await feedRanges(b.file,next,current)
+        if (!current()) return
+        plan.output_size=result.output_size
+        const old=b.audit.quicktime, target=result.quicktime
+        const display=e=>e ? e.start.replace(/\/1$/,'')+' 至 '+e.end.replace(/\/1$/,'')+' 秒 · '+e.title : '—'
+        add(rows,'p','rebuild-count','成片 '+old.length+' 章 → 副本 '+target.length+' 章 · '+b.file.size.toLocaleString()+' → '+result.output_size.toLocaleString()+' 字节')
+        for (let i=0;i<Math.max(old.length,target.length);i++) {
+          const line=add(rows,'div','audit-line','')
+          const before=display(old[i]),after=display(target[i])
+          add(line,'strong',before===after?'':'diff-warning','第 '+(i+1)+' 章')
+          add(line,'bdi','','成片 · '+before)
+          add(line,'bdi','','副本 · '+after)
+        }
+        if (result.nero) {
+          const before=b.audit.nero
+          const label=e=>e ? e.start.replace(/\/1$/,'')+' 秒 · '+e.title : '—'
+          for (let i=0;i<Math.max(before.length,result.nero.length);i++) {
+            const a=before[i], b=result.nero[i]
+            if (a && b && a.title===b.title && a.start===b.start) continue
+            const line=add(rows,'div','audit-line','')
+            add(line,'strong','diff-warning','Nero 第 '+(i+1)+' 章')
+            add(line,'bdi','','成片 · '+label(a))
+            add(line,'bdi','','副本 · '+label(b))
+          }
+        }
+        const tables=result.nero?'QuickTime 和 Nero':'QuickTime'
+        status.textContent='按序号展示 QuickTime 各章及已有 Nero 表的改动。将用原件的完整时间轴替换成片的 '+tables+' 章节。请确认是同一剪辑版本，生成后将完整读取并校验。'
+        stop.hidden=true
+        apply.hidden=false
+        return
+      }
       const next=open_repair(b.file.size,basis.value,a?.handle || b.handle,
         (replace,verify)=>{if (current()) plan={replace,verify}})
       const result=await feedRanges(b.file,next,current)
@@ -104,7 +179,8 @@ export function createRepair({$, add, slots, active, open_repair, inspect_file, 
     const current=()=>active() && key===version
     busy('正在生成独立副本…')
     try {
-      const blob=await copyAndCheck(file,plan,current,n=>{status.textContent='正在核对副本字节 · '+n+'%'})
+      const generate=plan.parts ? rebuildCopy : copyAndCheck
+      const blob=await generate(file,plan,current,n=>{status.textContent='正在核对副本字节 · '+n+'%'})
       if (!current()) return
       let audit
       await feedRanges(blob,inspect_file(blob.size,h=>{audit=h}),current)
@@ -112,7 +188,7 @@ export function createRepair({$, add, slots, active, open_repair, inspect_file, 
       const error=plan.verify(audit)
       if (error) throw Error(error)
       copy=blob
-      status.textContent='校验通过。标题与预览一致，章节时间和标题范围外的所有字节均未改变。'
+      status.textContent=plan.parts ? '校验通过。副本章节与重建计划一致，播放时长及其余数据区字节未变。' : '校验通过。标题与预览一致，章节时间和标题范围外的所有字节均未改变。'
       stop.hidden=true
       save.hidden=false
     } catch (err) { if (current()) failed(err) }

@@ -54,6 +54,7 @@ pub struct ChapterRebuild {
 }
 pub fn ChapterRebuild::chapters(Self) -> Array[Entry]
 pub fn ChapterRebuild::edits(Self) -> Array[RebuildEdit]
+pub fn ChapterRebuild::preview_json(Self) -> @json.Json
 pub fn ChapterRebuild::verify(Self, Mp4Audit) -> Unit raise Invalid
 
 pub struct ChapterRebuildReader {

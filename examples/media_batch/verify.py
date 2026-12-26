@@ -41,6 +41,8 @@ with tempfile.TemporaryDirectory() as tmp:
     original = b.read_bytes()
     plan, = compare(0,'--preview-rebuild',longer,b)
     assert not destination.exists() and plan['preview']['changed']
+    for table in ['quicktime','nero']:
+        assert plan['planned'][table][0]['title']=='改为较长标题'
     result, = compare(0,'--rebuild',longer,b,destination)
     assert result['verified'] and result['chapters']==1
     assert result['output_size']==destination.stat().st_size==plan['output_size']
