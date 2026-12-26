@@ -77,6 +77,19 @@ pub struct Item {
   title : String
 }
 
+pub struct Mp4Audit {
+  source : Mp4Source
+  quicktime : Array[Entry]
+  nero : Array[Entry]?
+  pairs : Array[Mp4Pair]
+  unpaired_qt : Array[Int32]
+  unpaired_nero : Array[Int32]
+  zero_qt : Array[Int32]
+  nonincreasing_nero : Array[Int32]
+  pairing_error : String?
+  playback : Time?
+}
+
 pub struct Mp4Info {
   source : Mp4Source
   chapters : Array[Entry]
@@ -84,12 +97,23 @@ pub struct Mp4Info {
   tail_delta : Time?
 }
 
+pub struct Mp4Pair {
+  quicktime : Int32
+  nero : Int32
+  delta : Time
+  timing : Mp4Timing
+  title_differs : Bool
+  group : Int32?
+}
+
 pub struct Mp4Probe {
   // private fields
 }
+pub fn Mp4Probe::audit(Self) -> Mp4Audit raise Invalid
 pub fn Mp4Probe::feed(Self, Int64, Bytes) -> Unit raise Invalid
 pub fn Mp4Probe::finish(Self) -> Mp4Info raise Invalid
 pub fn Mp4Probe::new(Int64) -> Self raise Invalid
+pub fn Mp4Probe::new_audit(Int64) -> Self raise Invalid
 pub fn Mp4Probe::request(Self) -> Mp4Range?
 
 pub struct Mp4Range {
@@ -102,6 +126,12 @@ pub(all) enum Mp4Source {
   NeroOnly
   QuickTime
   Conflicting
+}
+
+pub(all) enum Mp4Timing {
+  Exact
+  WithinPrecision
+  Shifted
 }
 
 #derive(@json.ToJson)
