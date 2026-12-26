@@ -152,6 +152,14 @@ pub struct Mp4Range {
   length : Int32
 }
 
+pub struct Mp4RepairReader {
+  // private fields
+}
+pub fn Mp4RepairReader::feed(Self, Int64, Bytes) -> Unit raise Invalid
+pub fn Mp4RepairReader::new(Int64) -> Self raise Invalid
+pub fn Mp4RepairReader::plan(Self, TitleBasis) -> TitleRepair raise Invalid
+pub fn Mp4RepairReader::request(Self) -> Mp4Range?
+
 pub(all) enum Mp4Source {
   NoChapters
   NeroOnly
@@ -203,6 +211,29 @@ pub struct Time {
   n : @bigint.BigInt
   d : @bigint.BigInt
 }
+
+pub(all) enum TitleBasis {
+  Original(Mp4Audit)
+  UseQuickTime
+  UseNero
+}
+
+pub struct TitlePatch {
+  table : ChapterTable
+  chapter : Int32
+  offset : Int64
+  old_title : String
+  new_title : String
+}
+pub fn TitlePatch::length(Self) -> Int32
+pub fn TitlePatch::replacement(Self, Bytes) -> Bytes raise Invalid
+
+pub struct TitleRepair {
+  size : Int64
+  // private fields
+}
+pub fn TitleRepair::patches(Self) -> Array[TitlePatch]
+pub fn TitleRepair::verify(Self, Mp4Audit) -> Unit raise Invalid
 
 pub struct Track {
   file : String

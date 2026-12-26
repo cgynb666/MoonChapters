@@ -27,6 +27,7 @@ fn mp_test_track(
   raw : Int32,
   origin : Int32,
   detail : Bytes,
+  av_info~ : Bytes = b"",
 ) -> Bytes {
   let z = mp_be(0)
   let one = mp_be(1)
@@ -40,7 +41,7 @@ fn mp_test_track(
     time,
     handler,
     if id == 1 {
-      b""
+      av_info
     } else {
       detail
     },
@@ -50,13 +51,18 @@ fn mp_test_track(
 }
 
 ///|
-fn mp_test_moov(pos : Int64, origin : Int32, first~ : Int32 = 76) -> Bytes {
+fn mp_test_moov(
+  pos : Int64,
+  origin : Int32,
+  first~ : Int32 = 76,
+  av_info~ : Bytes = b"",
+) -> Bytes {
   let z = mp_be(0)
   let one = mp_be(1)
   let two = mp_be(2)
   let movie = mp_box(b"mvhd", [z, z, z, mp_be(1000), mp_be(3000)])
   let refs = mp_box(b"tref", [mp_box(b"chap", [two])])
-  let video = mp_test_track(1, 1000, 9000, 6000, refs)
+  let video = mp_test_track(1, 1000, 9000, 6000, refs, av_info~)
   let dref = mp_box(b"dref", [z, one, mp_box(b"url ", [one])])
   let sample = mp_box(b"text", [z, one])
   let desc = mp_box(b"stsd", [z, one, sample])
