@@ -4,9 +4,9 @@
 
 ## 在 MoonBit 中调用
 
-本仓库的 `render_toc(entries, nearest)` 可从解析后的章节生成整秒目录。传入 `false` 向下取整，传入 `true` 四舍五入。无章节、空标题、标题含换行或取整后起点未递增时抛出 `Invalid`。该接口尚未包含在 Mooncakes 0.1.0 中。
+0.2.0 新增的 `render_toc(entries, nearest)` 可从解析后的章节生成整秒目录。传入 `false` 向下取整，传入 `true` 四舍五入。无章节、空标题、标题含换行或取整后起点未递增时抛出 `Invalid`。
 
-在自己的 MoonBit 模块根目录运行 `moon add cgynb666/moonchapters`，下面的独立测试在 `moon.pkg` 中只为测试引入核心库。在正式代码中使用时，去掉 `for "test"` 限定。
+在自己的 MoonBit 模块根目录运行 `moon add cgynb666/moonchapters@0.2.0`。下面的独立测试在 `moon.pkg` 中只为测试引入核心库。在正式代码中使用时，去掉 `for "test"` 限定。
 
 ```moonbit
 import {
@@ -22,6 +22,7 @@ test "course outline" {
   let text = @moonchapters.render_ffmeta(toc, total_seconds=120N)
   let chapters = @moonchapters.parse_ffmeta(text)
   let report = @moonchapters.align(toc, chapters, false)
+  assert_true(@moonchapters.render_toc(chapters, false) == "00:00 开场\n01:00 例题")
   assert_true(report.groups.length() == 2)
   assert_true(report.groups[1].kind == "OK")
 }
@@ -31,7 +32,7 @@ test "course outline" {
 
 ## 实验性 MP4/M4B 只读接口
 
-源码提供 MoonBit 核心接口，已接入网页。`chapters.mjs` 仍仅处理文本，已发布的 0.1.0 不含此接口。要在源码目录复测，先执行 `moon build --target js --release`，再运行 `python verify_mp4.py`。测试需要带 libx264 的 FFmpeg 和 ffprobe，会在临时目录生成样例。也可运行 `node probe_js/read.mjs "成片.m4b"` 查看本地文件的测试输出。这个测试工具会打印章节标题，请勿公开私人素材的输出。
+Mooncakes 0.2.0 提供这些核心接口。网页和 Native 示例可读取媒体，`chapters.mjs` 仅处理文本。要在源码目录复测，先执行 `moon build --target js --release`，再运行 `python verify_mp4.py`。测试需要带 libx264 的 FFmpeg 和 ffprobe，会在临时目录生成样例。也可运行 `node probe_js/read.mjs "成片.m4b"` 查看本地文件的测试输出。这个测试工具会打印章节标题，请勿公开私人素材的输出。
 
 宿主为每个文件创建一个 `Mp4Probe::new(size)`，循环调用 `request()`。若返回区间，精确读取从 `offset` 开始的 `length` 个字节并调用 `feed(offset, bytes)`。返回空时调用 `finish()`。换文件时丢弃旧实例。短读、越界、无法映射的章节编辑和不支持的封装会抛出 `Invalid::Input`。核心不打开文件、不联网，读取整个受限的 moov 和定位到的章节样本，跳过其余媒体负载。
 
@@ -48,9 +49,9 @@ test "course outline" {
 
 范围限非分片、具有 ftyp 和本地 mdat 的文件，需由启用的音视频轨通过 chap 引用 UTF-8 text 章节轨。遇到未启用轨或非音视频轨上的章节引用、sbtl/tx3g 章节轨、Nero 章节盒的未解析尾部数据时，接口会明确报错。支持 stco、co64、普通和扩展盒长度。最多 64 条轨道、每层 1024 个盒、2000 章、32 MiB 的 moov、2 MiB 的章节样本。测试中的大文件含人工填充，只用于检查读取量。
 
-### 只读审计 API（仓库源码）
+### 只读审计 API
 
-用 `Mp4Probe::new_audit(size)` 创建探针，按前述 `request()` 和 `feed()` 循环供给数据，最后调用 `audit()` 取得 [Mp4Audit](../mp4_audit.mbt)。普通 `new` 仍在读到零时长时立即拒绝。审计模式仅在样本数量、总时长和位置等结构校验都成立时保留零时长记录，`finish()` 仍会拒绝它。截断、未知偏移或超出读取预算时终止，不能把部分结果当成完整审计。CLI 和 Mooncakes 0.1.0 均未提供此接口。
+用 `Mp4Probe::new_audit(size)` 创建探针，按前述 `request()` 和 `feed()` 循环供给数据，最后调用 `audit()` 取得 [Mp4Audit](../mp4_audit.mbt)。普通 `new` 仍在读到零时长时立即拒绝。审计模式仅在样本数量、总时长和位置等结构校验都成立时保留零时长记录，`finish()` 仍会拒绝它。截断、未知偏移或超出读取预算时终止，不能把部分结果当成完整审计。
 
 - `quicktime` 与 `nero` 按原始顺序保存章号、去掉首尾空白的标题、起点和刻度。时间均为分数秒。Nero 没有独立终点，缺少 chpl 与存在空表分别表示为 `None` 和 `Some([])`。
 - 审计的 `source` 只描述来源及两表间的差异。请同时检查 `zero_qt`、`nonincreasing_nero` 和 `pairing_error`。网页 JSON 将 QuickTime 单表与双表相符细分为 `qt-only` 和 `both`。即使每个起点都在精度容差内，只要 Nero 记录重复或倒序，严格导入和网页都会拦截，审计仍保留两边的值。
@@ -59,7 +60,7 @@ test "course outline" {
 - 冲突时按标题顺序找最长公共子序列，保留全部最优候选。同一非空 `group` 内的配对是互斥选项。时间严格递增时，在唯一匹配围出的空档内再按相同起点比较不同标题。空档两侧都只有一章时也接受刻度内微差。未落入任何配对的记录列在 `unpaired_qt` 和 `unpaired_nero`。超过 20,000 对候选时只保留两表及错误信息，不推测缺章。
 - `track_times` 列出启用的音视频轨和可核实的播放时长。当轨道时长有分歧或编辑范围不明时，`playback` 为空，不根据章节推算真实片尾。
 
-### 比较两份审计结果与批量处理（仓库源码）
+### 比较两份审计结果与批量处理
 
 [compare_media(original, processed)](../media_diff.mbt) 接收两份 `Mp4Audit`，返回 `MediaDiff`。用 `report.to_json()` 取得和网页相同的报告。无需先生成文字目录，精确时间不会经过整秒取整。
 
