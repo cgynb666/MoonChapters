@@ -78,11 +78,13 @@ def make(tmp):
     meta.write_text(';FFMETADATA1\n'+''.join(
         f'[CHAPTER]\nTIMEBASE=1/1000\nSTART={a*1000}\nEND={b*1000}\ntitle={PHASES[i][0]}\n'
         for a,b,i in [(0,6,0),(6,10,2),(10,12,3)]),encoding='utf8')
+    # Older chapter readers assume a 1 kHz movie clock for Nero timestamps.
+    # Keep that clock explicit across FFmpeg releases without changing AV clocks.
     cmd=['ffmpeg','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}',
          '-framerate',str(FPS),'-i','pipe:0','-f','lavfi','-i','anullsrc=r=48000:cl=mono:d=12',
          '-i',str(meta),'-map','0:v','-map','1:a','-map_chapters','2','-c:v','libx264',
          '-g',str(3*FPS),'-pix_fmt','yuv420p','-bf','2','-crf','19','-threads','1',
-         '-c:a','aac','-movflags','+faststart',str(tmp/'moon.mp4')]
+         '-c:a','aac','-movie_timescale','1000','-movflags','+faststart',str(tmp/'moon.mp4')]
     with subprocess.Popen(cmd,stdin=subprocess.PIPE) as proc:
         for i,p in enumerate(PHASES):
             img=frame(i,*p)

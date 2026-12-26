@@ -13,7 +13,8 @@ FAULTY = [(0,6,'峨眉月'),(6,10,'满月'),(10,12,'下弦月')]
 def verify_movie(path, expected):
     assert chapters(path)==expected
     media=MP4(path)
-    assert [(c.start,c.title) for c in media.chapters]==[(a,t) for a,b,t in expected]
+    nero=[(c.start,c.title) for c in media.chapters]
+    assert nero==[(a,t) for a,b,t in expected],nero
     run('ffmpeg','-nostdin','-v','error','-xerror','-i',path,
         '-map','0:v','-map','0:a','-f','null','-')
     return packets(path)
