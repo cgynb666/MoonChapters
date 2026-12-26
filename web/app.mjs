@@ -1,6 +1,6 @@
 import { createRepair } from './repair.mjs'
 import { createDiff } from './diff.mjs'
-import { check_json, export_json, open_audit_media, inspect_file, compare_files, open_repair, open_rebuild } from './core.js'
+import { check_json, export_json, open_audit_media, inspect_file, compare_files, open_repair, open_rebuild, open_toc } from './core.js'
 import { feedRanges, readMedia, clock, tailNote } from './media.mjs'
 const fixtures = /*fixtures*/null
 const $ = selector => document.querySelector(selector)
@@ -239,16 +239,22 @@ function setMode(next) {
     state.media = {name:state.media.name,error:'已停止读取，请重新选择成片。'}
   }
   if (mode !== next) diff.cancelPending()
-  $('#single').hidden = next==='diff'
-  $('#diff').hidden = next!=='diff'
-  if (next==='diff') {
-    if (mode!=='diff') {
+  $('#single').hidden = next==='diff' || next==='write'
+  $('#diff').hidden = !$('#single').hidden
+  if (next==='diff' || next==='write') {
+    if (mode!==next) {
       draftRevision++
       clearTimeout(copyTimer)
-      mode = 'diff'
+      mode = next
       state = {}
     }
-    mark('[data-mode]','mode','diff')
+    mark('[data-mode]','mode',next)
+    diff.setWriting(next==='write')
+    if (next==='write') {
+      $('h1').textContent='把目录写入成片'
+      $('#description').textContent='添加或替换全部章节。音视频不转码，校验通过后下载新副本。'
+      return
+    }
     $('h1').textContent = '原件与成片对照'
     $('#description').textContent = '检查改标签或重新封装后，章节的标题、起点和终点发生了哪些变化。'
     return
@@ -346,7 +352,7 @@ $('#to-export').onclick = () => {
 $('#guide').onclick = () => $('#help').showModal()
 $('#close').onclick = () => $('#help').close()
 document.addEventListener('keydown',event=>{
-  if (mode==='diff') return
+  if (mode==='diff' || mode==='write') return
   if ((event.ctrlKey || event.metaKey) && event.key==='Enter' && !$('#help').open) {
     event.preventDefault()
     run(event)
@@ -666,7 +672,7 @@ function endDrag() {
 document.addEventListener('dragover',event=>{
   if (!event.dataTransfer.types.includes('Files')) return
   event.preventDefault()
-  if (mode==='diff') return diff.hover(event)
+  if (mode==='diff' || mode==='write') return diff.hover(event)
   // A file name may only become available on drop. Don't guess the destination.
   const type = event.dataTransfer.items[0]?.type
   const unknown = mode==='check' && (!type || type==='application/octet-stream')
@@ -682,7 +688,7 @@ document.addEventListener('drop',event=>{
   event.preventDefault()
   if ($('#help').open) return
   const files = event.dataTransfer.files
-  if (mode==='diff') return diff.drop(files,event.target)
+  if (mode==='diff' || mode==='write') return diff.drop(files,event.target)
   if (files.length!==1) {
     invalidate()
     message.textContent = '每次只能导入一个文件。'
@@ -702,5 +708,5 @@ const resize = new ResizeObserver(entries => {
   for (const {target} of entries) syncScroll(target)
 })
 for (const el of [left,right]) resize.observe(el)
-const diff = createDiff({ createRepair, open_repair, open_rebuild, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active:()=>mode==='diff' })
+const diff = createDiff({ createRepair, open_repair, open_rebuild, open_toc, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active:()=>mode==='diff' || mode==='write' })
 setMode('check')

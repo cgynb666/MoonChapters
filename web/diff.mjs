@@ -1,13 +1,16 @@
 // Keep the original File for an optional, explicit repair preview.
 // Replacing the slot revokes any pending read before it can update the page.
-export function createDiff({ createRepair, open_repair, open_rebuild, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active }) {
+export function createDiff({ createRepair, open_repair, open_rebuild, open_toc, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active }) {
   const cards = [0,1].map(i=>$('[data-side="'+i+'"]'))
   const slots = [null,null]
+  const directory=$('#write-text'), fileBox=$('#write-file'), writeCard=$('#write-card')
+  let writing=false, otherSlots=[null,null], textJob=null, importError=''
+  const originalHint=$('.repair-hint').textContent
   const names = ['原件','成片']
   const tables = {quicktime:'QuickTime',nero:'Nero'}
   const save = $('#diff-download'), swap = $('#diff-swap'), error = $('#diff-error')
   const notes = $('#diff-notes'), groups = $('#diff-groups')
-  const resetRepair = createRepair({$,add,slots,active,open_repair, open_rebuild,inspect_file,feedRanges})
+  const resetRepair = createRepair({$,add,slots,active,open_repair, open_rebuild,open_toc,writing:()=>writing,directory,reading:()=>!!textJob || !!importError,inspect_file,feedRanges})
   let result = ''
 
   function describe(a) {
@@ -32,7 +35,7 @@ export function createDiff({ createRepair, open_repair, open_rebuild, $, add, do
     const a = slot?.audit
     add(el,'strong','',slot?.name || '拖入或选择'+names[i])
     const line = a ? describe(a) : slot?.pending ? '正在本地读取…' :
-      slot?.error || (i ? '处理后的文件' : '未修改的文件')
+      slot?.error || (writing ? 'MP4 / M4B / M4A · 无需已有章节' : i ? '处理后的文件' : '未修改的文件')
     add(el,'span',slot?.error?'diff-warning':'',line)
     if (a) for (const text of warnings(a)) add(el,'span','diff-warning',text)
   }
@@ -97,6 +100,41 @@ export function createDiff({ createRepair, open_repair, open_rebuild, $, add, do
       }
     }
   }
+  async function readText(file,media) {
+    if (!active() || !writing || !file) return
+    if (directory.value.trim() && !confirm('用导入的文件替换当前文字目录？')) return
+    const job=textJob=Symbol()
+    importError=error.textContent=''
+    if (media) load(1,media)
+    resetRepair()
+    try {
+      if (file.size>2097152) throw Error('目录文件不能超过 2 MiB。')
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+      if (job!==textJob) return
+      if (!text.trim() || text.includes('\0')) throw Error('请选择非空 UTF-8 文字目录。')
+      directory.value=text
+    } catch (err) {
+      if (job!==textJob) return
+      error.textContent=err instanceof TypeError || err instanceof DOMException ?
+        '读取失败，请使用 UTF-8 纯文本。' : err.message
+      importError=error.textContent+=' 已保留原目录，请编辑或重新导入后再预览。'
+      textJob=null
+      return
+    }
+    textJob=null
+    resetRepair()
+  }
+  $('#write-import').onclick=()=>fileBox.click()
+  fileBox.onchange=()=>{
+    const file=fileBox.files[0]
+    fileBox.value=''
+    readText(file)
+  }
+  directory.oninput=()=>{
+    textJob=null
+    importError=error.textContent=''
+    resetRepair()
+  }
   function paint() {
     resetRepair()
     result = ''
@@ -105,6 +143,7 @@ export function createDiff({ createRepair, open_repair, open_rebuild, $, add, do
     save.disabled = true
     swap.disabled = slots.some(s=>s?.pending) || !slots.every(Boolean)
     cards.forEach((_,i)=>card(i))
+    if (writing) return
     if (!slots.every(s=>s?.audit)) {
       notes.textContent = slots.some(s=>s?.error) ? '对照未完成，请更换读取失败的文件。' :
         slots.some(s=>s?.pending) ? '正在读取章节…' : '放入两份文件后自动对照。可一次拖入两份，请确认左右顺序。'
@@ -129,7 +168,7 @@ export function createDiff({ createRepair, open_repair, open_rebuild, $, add, do
     save.disabled = false
   }
   async function load(i,file) {
-    error.textContent = ''
+    error.textContent = writing ? importError : ''
     const slot = slots[i] = {file,name:file.name,pending:true}
     const current = () => active() && slots[i]===slot
     paint()
@@ -156,7 +195,16 @@ export function createDiff({ createRepair, open_repair, open_rebuild, $, add, do
     }
   }
   swap.onclick = () => { error.textContent=''; slots.reverse(); paint() }
-  $('#diff-clear').onclick = () => { error.textContent=''; slots.fill(null); paint() }
+  $('#diff-clear').onclick = () => {
+    if (writing) {
+      if (directory.value && !confirm('清空文字目录和成片？')) return
+      directory.value=importError=''
+      textJob=null
+    }
+    error.textContent=''
+    slots.fill(null)
+    paint()
+  }
   save.onclick = () => {
     if (result) downloadText('moonchapters-diff.json',result,true)
   }
@@ -164,11 +212,42 @@ export function createDiff({ createRepair, open_repair, open_rebuild, $, add, do
   paint()
   return {
     endDrag,
+    setWriting(on) {
+      if (on===writing) return
+      writing=on
+      const old=slots.slice()
+      slots.splice(0,2,...otherSlots)
+      otherSlots=old
+      error.textContent=on?importError:''
+      $('#diff .private').lastChild.textContent=on?'本地处理 · 仅生成副本':'本地只读 · MP4 / M4B / M4A'
+      cards[0].hidden=swap.hidden=$('#diff-report').hidden=on
+      writeCard.hidden=!on
+      $('#diff').setAttribute('aria-label',on?'写入章节':'双文件对照')
+      $('#diff-clear').lastChild.textContent=on?'清空输入':'清空对照'
+      cards[1].querySelector('small').textContent=on?'保留原文件':'处理后'
+      $('#repair-save').textContent=on?'下载章节副本':'下载修复副本'
+      $('#repair-heading').textContent=on?'写入预览':'修复成片章节'
+      $('#basis-label').hidden=$('#repair-basis').hidden=on
+      $('.repair-hint').textContent=on?'没有章节时将新增章节轨。已有章节会被整份目录替换，原来的小数秒起点不会保留。':originalHint
+      paint()
+    },
     hover(event) {
       endDrag()
       event.target.closest('[data-side]')?.classList.add('drag')
     },
     drop(files,target) {
+      if (writing) {
+        const media=Array.from(files).filter(f=>supported.test(f.name))
+        const txt=Array.from(files).filter(f=>/\.txt$/i.test(f.name))
+        if (media.length>1 || txt.length>1 || media.length+txt.length!==files.length) {
+          error.textContent='请选择一份成片或 TXT 目录，也可以一起拖入。'
+          resetRepair()
+          return
+        }
+        if (txt.length) readText(txt[0],media[0])
+        else if (media.length) load(1,media[0])
+        return
+      }
       if (files.length===2) {
         slots.fill(null)
         load(0,files[0])
@@ -184,6 +263,10 @@ export function createDiff({ createRepair, open_repair, open_rebuild, $, add, do
       load(i,files[0])
     },
     cancelPending() {
+      if (textJob) {
+        importError=error.textContent='已停止读取目录，请编辑或重新导入后再预览。'
+      }
+      textJob=null
       endDrag()
       for (const [i,s] of slots.entries()) {
         if (s?.pending) slots[i]={name:s.name,error:'已停止读取，请重新选择。'}
