@@ -57,7 +57,7 @@ async function rebuildCopy(file, plan, current, progress) {
   }
   for (const {at,count,bytes} of plan.parts) {
     if (!Number.isSafeInteger(at) || !Number.isSafeInteger(count) ||
-        at<pos || count<1 || at+count>file.size || !bytes.length)
+        at<pos || count<0 || at+count>file.size || !bytes.length)
       throw Error('重建范围不正确。')
     gap(at)
     parts.push(bytes)
@@ -83,7 +83,7 @@ async function rebuildCopy(file, plan, current, progress) {
   return copy
 }
 
-export function createRepair({$, add, slots, active, open_repair, open_rebuild, inspect_file, feedRanges}) {
+export function createRepair({$, add, clock, slots, active, open_repair, open_rebuild, open_toc, writing, directory, reading, inspect_file, feedRanges}) {
   const panel=$('#repair'), basis=$('#repair-basis'), preview=$('#repair-preview')
   const summary=$('#repair-summary')
   const status=$('#repair-status'), rows=$('#repair-rows'), apply=$('#repair-apply')
@@ -99,6 +99,11 @@ export function createRepair({$, add, slots, active, open_repair, open_rebuild, 
     status.textContent=''
     if (clear) basis.value=''
     const [a,b]=slots
+    if (writing()) {
+      panel.hidden=false
+      preview.disabled=!b?.audit || !directory.value.trim() || reading()
+      return
+    }
     panel.hidden=!b?.audit?.quicktime.length || !!a?.pending
     basis.querySelector('[value=original]').disabled=!a?.audit
     basis.querySelector('[value=rebuild]').disabled=!a?.audit
@@ -123,16 +128,25 @@ export function createRepair({$, add, slots, active, open_repair, open_rebuild, 
     const current=()=>active() && key===version
     busy('正在核实标题和音视频数据的位置…')
     try {
-      if (basis.value==='rebuild') {
+      const textMode=writing()
+      if (textMode || basis.value==='rebuild') {
         const parts=[]
-        const next=open_rebuild(b.file.size,a.handle,
+        const open=textMode ? open_toc : open_rebuild
+        const next=open(b.file.size,textMode ? directory.value : a.handle,
           (at,count,bytes)=>parts.push({at,count,bytes}),verify=>{if(current()) plan={verify,parts}})
         const result=await feedRanges(b.file,next,current)
         if (!current()) return
         plan.output_size=result.output_size
         const old=b.audit.quicktime, target=result.quicktime
-        const display=e=>e ? e.start.replace(/\/1$/,'')+' 至 '+e.end.replace(/\/1$/,'')+' 秒 · '+e.title : '—'
+        const time=value=>{
+          const [n,d]=value.split('/').map(BigInt)
+          if (d===1n) return n+' 秒'
+          const approx=n*1000n%d ? '约 ' : ''
+          return approx+clock(value)+'（'+value+' 秒）'
+        }
+        const display=e=>e ? time(e.start)+' 至 '+time(e.end)+' · '+e.title : '—'
         add(summary,'p','rebuild-count','成片 '+old.length+' 章 → 副本 '+target.length+' 章 · '+b.file.size.toLocaleString()+' → '+result.output_size.toLocaleString()+' 字节')
+        if (result.new_track) add(summary,'p','rebuild-count','成片没有章节，将新增 QuickTime 章节轨。')
         if (result.chapter_regions>1) add(summary,'p','rebuild-count','章节分散在 '+result.chapter_regions+' 段。副本将清零前面的旧章节区，在最后一段集中写入。')
         if (result.extended_tail) add(summary,'p','rebuild-count','章节轨将延长到片尾，音视频时长不变。')
         for (let i=0;i<Math.max(old.length,target.length);i++) {
@@ -155,9 +169,11 @@ export function createRepair({$, add, slots, active, open_repair, open_rebuild, 
           }
         }
         const tables=result.nero?'QuickTime 和 Nero':'QuickTime'
-        status.textContent='共 '+rows.childElementCount+' 行，按序号列出 QuickTime 各章及已有 Nero 表的改动。标题按预览写入，去除首尾空白。将用原件的完整时间轴替换成片的 '+tables+' 章节。请确认是同一剪辑版本，生成后将完整读取并校验。'
+        status.textContent=textMode ?
+          '按左侧目录写入 '+tables+' 章节。末章结束于 '+time(target.at(-1).end)+'。请确认预览，校验完成后可下载副本。' :
+          '共 '+rows.childElementCount+' 行，按序号列出 QuickTime 各章及已有 Nero 表的改动。标题按预览写入，去除首尾空白。将用原件的完整时间轴替换成片的 '+tables+' 章节。请确认是同一剪辑版本，生成后将完整读取并校验。'
         if (b.file.size>1024**3) {
-          status.textContent+=' 成片超过 1 GiB，校验读取量约为文件大小的两倍。建议使用原生命令行 media_batch --rebuild。'
+          status.textContent+=' 成片超过 1 GiB，校验读取量约为文件大小的两倍。建议使用原生命令行 media_batch '+(textMode?'--write-toc':'--rebuild')+'。'
         }
         stop.hidden=true
         apply.hidden=false
@@ -204,7 +220,7 @@ export function createRepair({$, add, slots, active, open_repair, open_rebuild, 
   save.onclick=()=>{
     if (!copy || !active()) return
     const link=document.createElement('a')
-    link.download=slots[1].name.replace(/(\.[^.]+)$/, '-修复副本$1')
+    link.download=slots[1].name.replace(/(\.[^.]+)$/, writing()?'-章节副本$1':'-修复副本$1')
     link.href=URL.createObjectURL(copy)
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),60000)

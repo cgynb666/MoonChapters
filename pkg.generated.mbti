@@ -61,8 +61,10 @@ pub struct ChapterRebuildReader {
   // private fields
 }
 pub fn ChapterRebuildReader::feed(Self, Int64, Bytes) -> Unit raise Invalid
+pub fn ChapterRebuildReader::for_toc(Int64) -> Self raise Invalid
 pub fn ChapterRebuildReader::new(Int64) -> Self raise Invalid
 pub fn ChapterRebuildReader::plan(Self, Mp4Audit) -> ChapterRebuild raise Invalid
+pub fn ChapterRebuildReader::plan_toc(Self, String) -> ChapterRebuild raise Invalid
 pub fn ChapterRebuildReader::request(Self) -> Mp4Range?
 
 pub(all) enum ChapterTable {

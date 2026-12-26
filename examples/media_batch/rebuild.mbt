@@ -1,18 +1,51 @@
 ///|
 /// No truncation. A failed or interrupted write is never reported as verified.
-fn rebuild(original : String, target : String, output : String?) -> Json raise {
-  let a = read(original)
+fn rebuild(
+  original : String,
+  target : String,
+  output : String?,
+  toc~ : Bool,
+) -> Json raise {
+  let a = if toc { None } else { Some(read(original)) }
+  let text = if toc {
+    let file = @fs.open(original, mode=ReadOnly)
+    defer file.close()
+    let size = file.size()
+    guard size > 0L && size <= 2097152L else {
+      raise @mc.Invalid::Input("请提供非空的 UTF-8 目录，最大 2 MiB")
+    }
+    let bytes = read_range(file, 0L, size.to_int())
+    @utf8.decode(bytes[:]) catch {
+      _ => raise @mc.Invalid::Input("目录需要 UTF-8 编码")
+    }
+  } else {
+    ""
+  }
   let src = @fs.open(target, mode=ReadOnly)
   defer src.close()
   let stamp = src.mtime()
-  let reader = @mc.ChapterRebuildReader::new(src.size())
+  let reader = if toc {
+    @mc.ChapterRebuildReader::for_toc(src.size())
+  } else {
+    @mc.ChapterRebuildReader::new(src.size())
+  }
   while reader.request() is Some(r) {
     reader.feed(r.offset, read_range(src, r.offset, r.length))
   }
-  let plan = reader.plan(a)
+  let plan = match a {
+    Some(reference) => reader.plan(reference)
+    None => reader.plan_toc(text)
+  }
   guard output is Some(path) else {
     // Use the same input order as batch comparison. Only planned describes the copy.
-    let preview = @mc.compare_media(a, audit_file(src)).to_json()
+    let target_audit = audit_file(src)
+    guard a is Some(reference) else {
+      return {
+        "before": target_audit.to_json(),
+        "planned": plan.preview_json(),
+      }
+    }
+    let preview = @mc.compare_media(reference, target_audit).to_json()
     return {
       "preview": preview,
       "output_size": plan.output_size.to_double(),

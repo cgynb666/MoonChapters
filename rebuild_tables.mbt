@@ -1,6 +1,7 @@
 ///|
 priv struct ChapterData {
   clock : ChapterClock?
+  create : NewTextTrack?
   samples : Bytes
   times : Bytes
   sizes : Bytes
@@ -42,7 +43,7 @@ fn emit_box(
 ///|
 fn rebuild_ticks(t : Time, hz : BigInt) -> BigInt raise Invalid {
   guard t.d > 0N && t.n >= 0N && t.n * hz % t.d == 0N else {
-    raise Input("原件章节时间无法用成片刻度精确表示")
+    raise Input("章节时间无法用成片刻度精确表示")
   }
   t.n * hz / t.d
 }
@@ -76,8 +77,17 @@ fn rebuild_data(
     unit.d > 0N else {
     raise Input("成片章节轨不能超出播放时长")
   }
-  let n = r.quicktime.length()
-  let dual = a.nero is Some(_)
+  build_chapter_tables(r.quicktime, p, unit, a.nero is Some(_))
+}
+
+///|
+fn build_chapter_tables(
+  entries : Array[Entry],
+  p : Time,
+  unit : Time,
+  dual : Bool,
+) -> ChapterData raise Invalid {
+  let n = entries.length()
   guard n <= 2000 && (!dual || n <= 255) else {
     raise Input("目标章数超过当前格式限制，Nero 最多 255 章")
   }
@@ -104,14 +114,14 @@ fn rebuild_data(
   }
   let mut prev = 0N
   let mut prev_nero = -1N
-  for i, e in r.quicktime {
-    guard e.end is Some(end) else { raise Input("原件章节缺少终点") }
+  for i, e in entries {
+    guard e.end is Some(end) else { raise Input("章节缺少终点") }
     let start = rebuild_ticks(e.start, unit.d)
     let stop = rebuild_ticks(end, unit.d)
     let step = stop - start
     guard start == prev && step > 0N && step <= 4294967295N else {
       raise Input(
-        "原件时间轴必须从零连续递增且单章时长可表示",
+        "章节时间轴必须从零连续递增，且每章时长须在可表示范围内",
       )
     }
     prev = stop
@@ -153,10 +163,11 @@ fn rebuild_data(
     }
   }
   guard prev == rebuild_ticks(p, unit.d) else {
-    raise Input("原件章节未覆盖到播放末尾")
+    raise Input("章节未覆盖到播放末尾")
   }
   {
     clock: None,
+    create: None,
     samples: samples.to_bytes(),
     times: times.to_bytes(),
     sizes: sizes.to_bytes(),

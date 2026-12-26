@@ -1,6 +1,7 @@
 import {
   "cgynb666/moonchapters" @mc,
   "moonbitlang/core/env",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/x/fs",
 }
 
