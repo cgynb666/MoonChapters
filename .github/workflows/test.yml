@@ -51,6 +51,7 @@ jobs:
           python -B web/verify_repair.py
           python -B web/verify_rebuild.py
           python -B web/verify_write.py
+          python -B web/verify_sample.py
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'cgynb666/MoonChapters'
         with:
