@@ -193,6 +193,108 @@ def draft_cases(page, root):
     assert copy.is_enabled() and preview.is_hidden()
 
 
+def compare_cases(page, root):
+    page.click('[data-mode=diff]')
+    save = page.locator('#diff-download')
+    notes = page.locator('#diff-notes')
+    groups = page.locator('#diff-groups')
+    a = root/'chapter.m4b'
+    b = root/'both-renamed.m4b'
+    b.write_bytes(a.read_bytes().replace('例题'.encode(), '习题'.encode()))
+
+    def result():
+        expect(save).to_be_enabled()
+        reads = page.evaluate('ranges.slice()')
+        with page.expect_download() as action:
+            save.click()
+        assert action.value.suggested_filename == 'moonchapters-diff.json'
+        raw = action.value.path().read_text(encoding='utf8')
+        assert '.m4b' not in raw and page.evaluate('ranges') == reads
+        return json.loads(raw)
+
+    # Drag both at once. A consistent new file still contains a changed title.
+    page.eval_on_selector('#fixture', 'e => e.multiple=true')
+    page.set_input_files('#fixture', [a, b])
+    dt = page.evaluate_handle("""() => {
+        const dt = new DataTransfer()
+        for (const f of document.querySelector('#fixture').files) dt.items.add(f)
+        return dt
+    }""")
+    page.dispatch_event('body','drop',{'dataTransfer':dt})
+    dt.dispose()
+    r = result()
+    assert r['original']['source'] == r['processed']['source'] == 'both'
+    assert r['changed'] and not r['needs_review']
+    assert len(r['tables']) == 2 and all(t['pairs'][1]['title_differs'] for t in r['tables'])
+    expect(groups).to_contain_text('成片第 2 章')
+    for width in (1280, 961, 768, 721, 390, 320):
+        page.set_viewport_size({'width':width, 'height':800})
+        assert page.evaluate("""() => document.documentElement.scrollWidth <= innerWidth &&
+            [...document.querySelectorAll('#diff .audit-line, .diff-pick, nav')].every(
+              e=>e.scrollWidth<=e.clientWidth+1)"""), width
+
+    page.set_input_files('[data-side="1"] input',root/'nero-late.m4b')
+    r = result()
+    assert r['needs_review'] and r['processed']['source']=='conflict'
+    delta = Fraction(r['tables'][1]['pairs'][1]['delta_s'])
+    assert delta > 0 and r['tables'][0]['pairs'][1]['timing']=='exact'
+    reads = page.evaluate('ranges.slice()')
+    page.click('#diff-swap')
+    assert Fraction(result()['tables'][1]['pairs'][1]['delta_s']) == -delta
+    assert page.evaluate('ranges') == reads
+    page.click('#diff-swap')
+    target = '[data-side="1"] .diff-pick'
+    drop(page,root/'zero-step.m4b',target)
+    assert result()['processed']['zero_qt']==[1]
+    drop(page,root/'no-chapters.mp4',target)
+    assert result()['tables']==[]
+    expect(notes).to_contain_text('没有可对照的章节')
+    drop(page,root/'truncated.m4b',target)
+    expect(notes).to_contain_text('读取失败')
+    expect(save).to_be_disabled()
+    expect(groups).to_be_empty()
+    for action in ('replace','switch','clear'):
+        page.evaluate('window.hold=true')
+        drop(page,b,target)
+        expect(save).to_be_disabled()
+        expect(notes).to_contain_text('正在读取')
+        if action=='replace':
+            drop(page,a,target)
+            assert not result()['changed']
+        elif action=='switch':
+            page.click('[data-mode=check]')
+            page.click('[data-mode=diff]')
+        else:
+            page.click('#diff-clear')
+        page.evaluate('window.resume()')
+        page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+        if action=='replace':
+            assert not result()['changed']
+        else:
+            expect(save).to_be_disabled()
+            expect(groups).to_be_empty()
+    # QuickTime only, to avoid the 255-entry Nero cap. Even when the
+    # candidate budget runs out, we know the two counts without matching.
+    for i, count in enumerate((150, 300)):
+        meta = root/'many.ffmeta'
+        step = 15000 // count
+        meta.write_text(';FFMETADATA1\n'+''.join(
+            f'[CHAPTER]\nTIMEBASE=1/1000\nSTART={j*step}\nEND={(j+1)*step}\ntitle=A\n'
+            for j in range(count)), encoding='utf8')
+        video = root/f'many-{count}.mp4'
+        run(*FF, '-i',root/'no-chapters.mp4','-i',meta,'-map','0:v','-c','copy',
+            '-map_chapters','1','-movflags','+disable_chpl',video)
+        page.set_input_files(f'[data-side="{i}"] input',video)
+    r = result()
+    assert r['changed'] and r['needs_review'] and not r['sources_changed']
+    table, = r['tables']
+    assert table['pairing_error'] and not table['pairs']
+    expect(groups).to_contain_text('原件 150 章，成片 300 章')
+    expect(notes).to_contain_text('发现变化')
+    expect(notes).to_contain_text('需要复核')
+    print('Passed dual drop, two-source diff, swap, cancellation, narrow layout and JSON tests.')
+
+
 def exercise(page, root):
     errors, requests = [], []
     page.on('pageerror', lambda err: errors.append(str(err)[:150]))
@@ -391,6 +493,7 @@ def exercise(page, root):
         else:
             assert page.is_hidden('#media-panel') and page.is_disabled('#download')
             assert not page.input_value('#left') and not page.input_value('#right')
+    compare_cases(page, root)
     assert not errors, errors
     assert set(requests) == {'document'}, requests
     print('Passed browser media import, exact matching, tail, recovery, cancellation and isolation tests.')

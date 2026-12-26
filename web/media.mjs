@@ -3,6 +3,12 @@
 export async function readMedia(file, open, active) {
   let check, draft
   const next = open(file.size, match => { check = match }, render => { draft = render })
+  const reply = await feedRanges(file,next,active)
+  if (!reply) return
+  return imported(reply,check,draft)
+}
+
+export async function feedRanges(file,next,active) {
   let reply = JSON.parse(next(-1, new Uint8Array()))
   let bytes = 0, reads = 0
   while ('offset' in reply) {
@@ -17,6 +23,10 @@ export async function readMedia(file, open, active) {
     reply = JSON.parse(next(offset, new Uint8Array(data)))
   }
   if (reply.error) throw Error(reply.error)
+  return reply
+}
+
+function imported(reply,check,draft) {
   const {audit, info} = reply
   if (audit.source === 'none') throw Error('未找到内嵌章节。请确认成片是否写入了章节。')
   if (!info) {

@@ -34,7 +34,7 @@ pub fn open_media_with_draft(
   ready : ((String, Bool) -> String) -> Unit,
   draft : ((Bool) -> String) -> Unit,
 ) -> (Double, Bytes) -> String {
-  open_stream(size, ready, draft, false)
+  open_stream(size, ready, draft, false, None)
 }
 
 ///|
@@ -44,7 +44,15 @@ pub fn open_audit_media(
   ready : ((String, Bool) -> String) -> Unit,
   draft : ((Bool) -> String) -> Unit,
 ) -> (Double, Bytes) -> String {
-  open_stream(size, ready, draft, true)
+  open_stream(size, ready, draft, true, None)
+}
+
+///|
+pub fn inspect_file(
+  size : Double,
+  capture : (@mc.Mp4Audit) -> Unit,
+) -> (Double, Bytes) -> String {
+  open_stream(size, fn(_) { () }, fn(_) { () }, true, Some(capture))
 }
 
 ///|
@@ -53,6 +61,7 @@ fn open_stream(
   ready : ((String, Bool) -> String) -> Unit,
   draft : ((Bool) -> String) -> Unit,
   audit : Bool,
+  capture : ((@mc.Mp4Audit) -> Unit)?,
 ) -> (Double, Bytes) -> String {
   guard valid_position(size) else {
     return fn(_, _) {
@@ -94,7 +103,11 @@ fn open_stream(
       }
       let evidence = if audit {
         let a = state.audit()
-        let data = audit_json(a)
+        let data = a.to_json()
+        if capture is Some(save) {
+          save(a)
+          return Json::object({ "audit": data }).stringify()
+        }
         if !(a.source is QuickTime) ||
           !a.zero_qt.is_empty() ||
           !a.nonincreasing_nero.is_empty() {

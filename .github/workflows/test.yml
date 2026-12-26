@@ -34,6 +34,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           python3 verify_ffmpeg.py
+      - name: Check native core and run standalone batch consumer
+        run: |
+          moon test --target native
+          moon update
+          python3 -B examples/media_batch/verify.py
       - name: Build and exercise the offline demo in Chrome
         run: |
           node web/build.mjs

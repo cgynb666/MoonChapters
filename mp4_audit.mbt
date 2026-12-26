@@ -80,6 +80,23 @@ fn mp_pairs(
   unit : Time,
   ordered : Bool,
 ) -> Array[Mp4Pair] raise Invalid {
+  paired_indices(a, b, ordered, fn(x, y) { mp_pair(x, y, unit, None).timing }).map(fn(
+      row,
+    ) {
+      let (i, j, group) = row
+      mp_pair(a[i], b[j], unit, group)
+    },
+  )
+}
+
+///|
+/// Return zero-based indices. Group IDs label mutually exclusive choices.
+fn paired_indices(
+  a : Array[Entry],
+  b : Array[Entry],
+  ordered : Bool,
+  timing : (Entry, Entry) -> Mp4Timing,
+) -> Array[(Int32, Int32, Int32?)] raise Invalid {
   let ranks = alternatives(a, b)
   let pairs = []
   for k = 0; k <= ranks.length(); k = k + 1 {
@@ -97,12 +114,12 @@ fn mp_pairs(
       while i < end_a && j < end_b {
         let x = a[i].start
         let y = b[j].start
-        let pair = mp_pair(a[i], b[j], unit, None)
+        let kind = timing(a[i], b[j])
         // Do not infer a rename from imprecise time alone when several
         // unmatched starts share the same precision window.
-        if pair.timing is Exact ||
-          (pair.timing is WithinPrecision && end_a == p + 2 && end_b == q + 2) {
-          pairs.push(pair)
+        if kind is Exact ||
+          (kind is WithinPrecision && end_a == p + 2 && end_b == q + 2) {
+          pairs.push((i, j, None))
           i += 1
           j += 1
         } else if x.before(y) {
@@ -117,7 +134,7 @@ fn mp_pairs(
       let group = if rank.length() > 1 { Some(k + 1) } else { None }
       rank.rev_in_place()
       for (i, j) in rank {
-        pairs.push(mp_pair(a[i], b[j], unit, group))
+        pairs.push((i, j, group))
       }
     }
   }

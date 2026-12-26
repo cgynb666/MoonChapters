@@ -13,6 +13,8 @@ pub fn check_json(String, String, Bool) -> String
 
 pub fn check_text(String, String, Bool) -> String
 
+pub fn compare_media(Mp4Audit, Mp4Audit) -> MediaDiff
+
 pub fn cue_chapters(Array[Track], Array[@bigint.BigInt?]) -> Array[Entry] raise Invalid
 
 pub fn cue_timeline(Array[Track], Array[@bigint.BigInt?]) -> Array[CuePosition] raise Invalid
@@ -43,6 +45,11 @@ pub struct Candidate {
   toc_line : Int32
   ff_line : Int32
   delta_s : String
+}
+
+pub(all) enum ChapterTable {
+  TextTrack
+  ChapterList
 }
 
 #derive(@json.ToJson)
@@ -77,6 +84,28 @@ pub struct Item {
   title : String
 }
 
+pub struct MediaDiff {
+  original : Mp4Audit
+  processed : Mp4Audit
+  tables : Array[TableDiff]
+  playback_delta : Time?
+  sources_changed : Bool
+  changed : Bool
+  needs_review : Bool
+}
+pub fn MediaDiff::to_json(Self) -> @json.Json
+
+pub struct MediaPair {
+  before : Int32
+  after : Int32
+  group : Int32?
+  title_differs : Bool
+  delta : Time
+  timing : Mp4Timing
+  end_delta : Time?
+  end_timing : Mp4Timing?
+}
+
 pub struct Mp4Audit {
   source : Mp4Source
   quicktime : Array[Entry]
@@ -90,6 +119,7 @@ pub struct Mp4Audit {
   track_times : Array[Mp4TrackTime]
   playback : Time?
 }
+pub fn Mp4Audit::to_json(Self) -> @json.Json
 
 pub struct Mp4Info {
   source : Mp4Source
@@ -158,6 +188,15 @@ pub struct ShiftRun {
   last_line : Int32
   count : Int32
   delta_s : String
+}
+
+pub struct TableDiff {
+  before : ChapterTable
+  after : ChapterTable
+  pairs : Array[MediaPair]
+  unmatched_before : Array[Int32]
+  unmatched_after : Array[Int32]
+  pairing_error : String?
 }
 
 pub struct Time {

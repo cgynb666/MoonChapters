@@ -226,3 +226,32 @@ code{background:#edf1fb;padding:2px 5px;border-radius:4px;color:#314fba}
 }
 @media(max-width:365px){.editor .tile,.presets>span{display:none}.primary{padding-inline:10px}.controls label{gap:4px}}
 @media(forced-colors:active){.code pre{display:none}textarea{-webkit-text-fill-color:CanvasText;color:CanvasText}}
+
+.diff-toolbar,.diff-inputs{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.diff-toolbar{flex-wrap:wrap}
+.diff-toolbar .private{margin-left:0}
+.diff-inputs article{flex:1;align-self:stretch}
+.diff-inputs small{margin-left:auto;color:var(--muted)}
+.diff-pick{display:flex;flex-direction:column;justify-content:center;width:calc(100% - 32px);min-height:124px;margin:16px;padding:18px;white-space:normal;overflow-wrap:anywhere;background:#f7f9ff;border:1px dashed #b6c5fc;border-radius:10px}
+.diff-pick strong{color:var(--blue);font-size:16px;max-width:100%}
+.diff-pick span{font-size:13px;max-width:100%}
+#diff-swap{justify-content:center;font-size:21px;width:36px;height:36px;color:var(--blue);border-radius:50%;background:white;border:1px solid var(--border)}
+#diff-error:not(:empty){margin-bottom:12px;color:#a44d14}
+#diff-notes{padding:18px 22px;color:#51627f;line-height:1.7}
+#diff-notes .badge{display:inline-flex;margin:0 8px 8px 0}
+#diff .diff-warning{color:#a04916}
+.diff-table h3{padding:12px 20px;background:#f5f7ff;border-top:1px solid var(--thin);color:#354aa3}
+.diff-table summary{padding:12px 20px;color:var(--muted);cursor:pointer;border-top:1px solid var(--thin)}
+.diff-more{color:var(--blue);margin:12px auto}
+@media(max-width:960px){.links span,.links [data-i=arrow]{display:none}.links{gap:12px}nav{margin-left:28px;gap:18px}}
+@media(max-width:720px){
+  nav{margin-left:0;justify-content:space-between;gap:6px}
+  nav button{font-size:13px;gap:4px}
+  .diff-inputs{flex-direction:column;gap:6px}
+  .diff-pick{min-height:80px;margin:10px;width:calc(100% - 20px);padding:10px}
+  .diff-inputs .bar small{display:block}
+  #diff-swap{transform:rotate(90deg)}
+  #diff-notes{padding:12px}
+  #diff .private{flex-basis:auto;order:0}
+}
+@media(max-width:380px){nav button i{display:none}}

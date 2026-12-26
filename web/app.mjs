@@ -1,5 +1,6 @@
-import { check_json, export_json, open_audit_media } from './core.js'
-import { readMedia, clock, tailNote } from './media.mjs'
+import { createDiff } from './diff.mjs'
+import { check_json, export_json, open_audit_media, inspect_file, compare_files } from './core.js'
+import { feedRanges, readMedia, clock, tailNote } from './media.mjs'
 const fixtures = /*fixtures*/null
 const $ = selector => document.querySelector(selector)
 const all = selector => document.querySelectorAll(selector)
@@ -236,6 +237,21 @@ function setMode(next) {
   if (next!==mode && state.media?.pending) {
     state.media = {name:state.media.name,error:'已停止读取，请重新选择成片。'}
   }
+  if (mode !== next) diff.cancelPending()
+  $('#single').hidden = next==='diff'
+  $('#diff').hidden = next!=='diff'
+  if (next==='diff') {
+    if (mode!=='diff') {
+      draftRevision++
+      clearTimeout(copyTimer)
+      mode = 'diff'
+      state = {}
+    }
+    mark('[data-mode]','mode','diff')
+    $('h1').textContent = '原件与成片对照'
+    $('#description').textContent = '检查改标签或重新封装后，章节的标题、起点和终点发生了哪些变化。'
+    return
+  }
   mode = next
   state = modes[mode]
   const checking = mode==='check', cue = mode==='cue'
@@ -295,7 +311,7 @@ function reload(preset) {
   state.custom = false
   setMode(mode)
 }
-for (const button of all('[data-mode]')) button.onclick = () => setMode(button.dataset.mode==='check'?'check':source)
+for (const button of all('[data-mode]')) button.onclick = () => setMode(button.dataset.mode==='export'?source:button.dataset.mode)
 for (const button of all('[data-source]')) button.onclick = () => setMode(source=button.dataset.source)
 for (const button of all('[data-preset]')) button.onclick = () => reload(Number(button.dataset.preset))
 $('#reset').onclick = () => reload(state.preset)
@@ -329,6 +345,7 @@ $('#to-export').onclick = () => {
 $('#guide').onclick = () => $('#help').showModal()
 $('#close').onclick = () => $('#help').close()
 document.addEventListener('keydown',event=>{
+  if (mode==='diff') return
   if ((event.ctrlKey || event.metaKey) && event.key==='Enter' && !$('#help').open) {
     event.preventDefault()
     run(event)
@@ -641,19 +658,21 @@ for (const el of [left,right]) {
 }
 const editors = $('.editors')
 function endDrag() {
+  diff.endDrag()
   editors.classList.remove('drag-unknown')
   for (const card of all('.editor.drag')) card.classList.remove('drag')
 }
 document.addEventListener('dragover',event=>{
   if (!event.dataTransfer.types.includes('Files')) return
   event.preventDefault()
+  if (mode==='diff') return diff.hover(event)
   // A file name may only become available on drop. Don't guess the destination.
   const type = event.dataTransfer.items[0]?.type
   const unknown = mode==='check' && (!type || type==='application/octet-stream')
   editors.classList.toggle('drag-unknown',unknown)
   const target = mode==='check' && /^(audio|video)\//.test(type)?
     $('#target'):event.target.closest('.editor')
-  for (const card of all('.editor')) card.classList.toggle('drag',!unknown && card===target && !card.querySelector('.code textarea').readOnly)
+  for (const card of all('.editors .editor')) card.classList.toggle('drag',!unknown && card===target && !card.querySelector('.code textarea').readOnly)
 })
 document.addEventListener('dragleave',endDrag)
 document.addEventListener('drop',event=>{
@@ -662,6 +681,7 @@ document.addEventListener('drop',event=>{
   event.preventDefault()
   if ($('#help').open) return
   const files = event.dataTransfer.files
+  if (mode==='diff') return diff.drop(files,event.target)
   if (files.length!==1) {
     invalidate()
     message.textContent = '每次只能导入一个文件。'
@@ -681,4 +701,5 @@ const resize = new ResizeObserver(entries => {
   for (const {target} of entries) syncScroll(target)
 })
 for (const el of [left,right]) resize.observe(el)
+const diff = createDiff({ $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active:()=>mode==='diff' })
 setMode('check')
