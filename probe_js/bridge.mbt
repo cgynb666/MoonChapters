@@ -7,7 +7,7 @@ fn stamp(t : @mc.Time?) -> Json {
 }
 
 ///|
-fn valid_position(n : Double) -> Bool {
+pub fn valid_position(n : Double) -> Bool {
   n >= 0.0 && n <= 9007199254740991.0 && n.trunc() == n
 }
 

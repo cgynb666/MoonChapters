@@ -9,19 +9,41 @@ pub fn open_repair(
     (@moonchapters.Mp4Audit) -> String,
   ) -> Unit,
 ) -> (Double, Bytes) -> String {
+  guard @probe_js.valid_position(size) else {
+    return fn(_, _) {
+      Json::object({ "error": "MP4 文件长度必须为安全整数" }).stringify()
+    }
+  }
   let reader = @moonchapters.Mp4RepairReader::new(size.to_int64()) catch {
     @moonchapters.Invalid::Input(msg) =>
       return fn(_, _) { Json::object({ "error": msg }).stringify() }
   }
-  let mut initial = true
+  let mut started = false
+  let mut closed = false
   fn(at, data) {
+    // Start exactly once. Reopen only when another range is requested.
+    guard !closed else {
+      return Json::object({ "error": "修复读取已结束或已失败" }).stringify()
+    }
+    closed = true
     try {
-      if initial {
-        initial = false
+      if !started {
+        guard at == -1.0 && data.length() == 0 else {
+          raise @moonchapters.Invalid::Input(
+            "首次修复读取需要 -1 和空缓冲区",
+          )
+        }
+        started = true
       } else {
+        guard @probe_js.valid_position(at) else {
+          raise @moonchapters.Invalid::Input(
+            "修复读取偏移必须为非负安全整数",
+          )
+        }
         reader.feed(at.to_int64(), data)
       }
       if reader.request() is Some(r) {
+        closed = false
         return Json::object({
           "offset": r.offset.to_double(),
           "length": r.length,
