@@ -149,3 +149,36 @@ test "zero first chapter, 002 lost, 028 duplicated, subsequent chapters still ma
     )
   }
 }
+
+///|
+test "a candidate limit cannot hide a known chapter count change" {
+  let a = sample_media(Array::makei(150, fn(i) { ("A", i * 100) }), nero=false)
+  let b = sample_media(Array::makei(300, fn(i) { ("A", i * 100) }), nero=false)
+  for r in [compare_media(a, b), compare_media(b, a)] {
+    let t = r.tables[0]
+    assert_true(t.pairing_error is Some(_) && r.needs_review)
+    assert_true(
+      t.pairs.is_empty() &&
+      t.unmatched_before.is_empty() &&
+      t.unmatched_after.is_empty(),
+    )
+    assert_true(r.changed)
+  }
+}
+
+///|
+test "an over-budget comparison still distinguishes equal counts with different titles" {
+  let rows = Array::makei(1001, fn(i) { ("A", i * 30) })
+  let a = sample_media(rows, nero=false)
+  rows[500] = ("B", 15000)
+  let b = sample_media(rows, nero=false)
+  let same = compare_media(a, a)
+  assert_true(
+    !same.changed && !same.needs_review && same.tables[0].pairs.length() == 1001,
+  )
+  let changed = compare_media(a, b)
+  assert_true(
+    changed.needs_review && changed.tables[0].pairing_error is Some(_),
+  )
+  assert_true(changed.changed)
+}

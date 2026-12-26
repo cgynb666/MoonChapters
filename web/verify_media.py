@@ -273,6 +273,25 @@ def compare_cases(page, root):
         else:
             expect(save).to_be_disabled()
             expect(groups).to_be_empty()
+    # QuickTime only, to avoid the 255-entry Nero cap. Even when the
+    # candidate budget runs out, we know the two counts without matching.
+    for i, count in enumerate((150, 300)):
+        meta = root/'many.ffmeta'
+        step = 15000 // count
+        meta.write_text(';FFMETADATA1\n'+''.join(
+            f'[CHAPTER]\nTIMEBASE=1/1000\nSTART={j*step}\nEND={(j+1)*step}\ntitle=A\n'
+            for j in range(count)), encoding='utf8')
+        video = root/f'many-{count}.mp4'
+        run(*FF, '-i',root/'no-chapters.mp4','-i',meta,'-map','0:v','-c','copy',
+            '-map_chapters','1','-movflags','+disable_chpl',video)
+        page.set_input_files(f'[data-side="{i}"] input',video)
+    r = result()
+    assert r['changed'] and r['needs_review'] and not r['sources_changed']
+    table, = r['tables']
+    assert table['pairing_error'] and not table['pairs']
+    expect(groups).to_contain_text('原件 150 章，成片 300 章')
+    expect(notes).to_contain_text('发现变化')
+    expect(notes).to_contain_text('需要复核')
     print('Passed dual drop, two-source diff, swap, cancellation, narrow layout and JSON tests.')
 
 

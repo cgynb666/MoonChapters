@@ -161,8 +161,8 @@ node --test check.test.mjs export.test.mjs probe_js/bridge.test.mjs
 [compare_media(original, processed)](media_diff.mbt) 接收两份 `Mp4Audit`，返回 `MediaDiff`。用 `report.to_json()` 取得和网页相同的报告。无需先生成文字目录，精确时间不会经过整秒取整。
 
 - `original` 和 `processed` 各自保留原有单文件审计格式。`tables` 分别对照双方共有的 QuickTime 或 Nero 记录。双方都能读到章节但没有共同来源时才跨来源对照。表的出现或消失会标明 `sources_changed`。
-- 每组 `pairs` 中的 `before` 和 `after` 是各自从 1 起算的章号。`delta_s`、`end_delta_s` 和 `playback_delta_s` 均为成片减原件的分数秒，未知为 `null`。Nero 没有独立终点。同刻度下任何非零差都是偏移。不同刻度相差不超过较粗刻度的一半时保留差值并标明 `within-precision`。
-- 标题序列相同可直接按顺序核对。否则沿用审计的候选算法，两个表的章数乘积不得超过 100 万。超限时查看 `pairing_error`，原始记录仍可查。`tables[].pairs[].group` 为数字或 `null`。同一张表内同一组的配对互斥，不能逐条累计为已确认变化。`unmatched_before` 与 `unmatched_after` 只列没有任何配对的章号。
+- 每组 `pairs` 中的 `before` 和 `after` 是各自从 1 起算的章号。`delta_s`、`end_delta_s` 和 `playback_delta_s` 均为成片减原件的分数秒，未知为 `null`。Nero 没有独立终点。同刻度下任何非零差都是偏移。不同刻度相差不超过较粗刻度的一半时保留差值并标明 `within-precision`。例如 1 Hz 的 10 秒与 1000 Hz 的 10.5 秒正好相差半个粗刻度，报告保留 0.5 秒差值，仅此一项不会触发 `changed`。
+- 标题序列相同可直接按顺序核对。否则沿用审计的候选算法，两个表的章数乘积不得超过 100 万。超限时查看 `pairing_error`，原始记录仍可查。即使无法逐章配对，章数不同或有序标题列表不同仍可确认，此时 `changed` 和 `needs_review` 同为真。空的配对和未配对列表均不能用于推断具体增删。`tables[].pairs[].group` 为数字或 `null`。同一张表内同一组的配对互斥，不能逐条累计为已确认变化。`unmatched_before` 与 `unmatched_after` 只列没有任何配对的章号。
 - `changed` 表示来源、可比时长、标题序列或可比时间有变化。仅有刻度内微差时不置位。`needs_review` 独立标记证据不足、来源变化、表内异常或候选歧义。两者可同时成立。即使两者都为假，也只能说明可比字段未发现明确变化。
 
 [Native 批量示例](examples/media_batch/main.mbt) 是独立 MoonBit 模块。它通过 `moon.work` 使用仓库中的核心库，仅示例依赖 `moonbitlang/x` 做本地文件分段读取。需具备 Native 编译环境。以下命令在仓库根目录开始，进入示例目录后请使用相对于该目录的路径或绝对路径。

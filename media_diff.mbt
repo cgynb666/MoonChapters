@@ -195,6 +195,10 @@ pub fn compare_media(original : Mp4Audit, processed : Mp4Audit) -> MediaDiff {
     sources_changed
   for t in tables {
     if t.pairing_error is Some(_) {
+      // compare_table pairs identical title sequences directly. Reaching
+      // the alignment limit means the count or ordered titles differ,
+      // even though we cannot identify individual edits.
+      changed = true
       needs_review = true
     }
     if !t.unmatched_before.is_empty() || !t.unmatched_after.is_empty() {

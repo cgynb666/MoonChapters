@@ -46,7 +46,10 @@ export function createDiff({ $, add, downloadText, feedRanges, inspect_file, com
     const heading = tables[t.before]+(t.before===t.after?'':' → '+tables[t.after])
     add(block,'h3','',heading)
     if (t.pairing_error) {
-      add(block,'p','info','未完成配对。'+t.pairing_error)
+      const a = data.original[t.before].length
+      const b = data.processed[t.after].length
+      const known = a===b ? '两侧均为 '+a+' 章，标题序列不同' : '原件 '+a+' 章，成片 '+b+' 章'
+      add(block,'p','info',known+'。未完成逐章配对。'+t.pairing_error)
       return
     }
     const changes = [], normal = []
