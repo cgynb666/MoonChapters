@@ -285,3 +285,64 @@ code{background:#edf1fb;padding:2px 5px;border-radius:4px;color:#314fba}
 @media(min-width:821px) and (max-width:1100px){nav{margin-left:22px;gap:16px}.links{gap:10px}.links a{padding-left:12px}}
 @media(max-width:960px){nav button i{display:none}}
 @media(max-width:370px){nav button{font-size:12px;gap:0}}
+
+/* Offline sample, isolated from the active editor */
+.intro-title,.tour-head,.tour-foot,.tour-links,#tour-counters{display:flex;align-items:center;gap:16px}
+#try-sample{border-radius:20px;padding:7px 14px 7px 10px;color:white;background:#405ae9;box-shadow:0 3px 8px #3853ee24;font-size:13px;font-weight:600}
+#try-sample:hover,#tour-copy:hover{background:#3045cd;color:white}
+#try-sample svg{width:16px;height:16px}
+#tour{width:min(94%,930px);max-height:92vh;overscroll-behavior:contain;box-shadow:0 15px 72px #13234835}
+.tour-head,.tour-foot{justify-content:space-between;padding:20px 26px}
+.tour-head{border-bottom:1px solid var(--thin)}
+.tour-head h2{font-size:21px;display:flex;align-items:center;gap:12px}
+.tour-head span{border-left:1px solid var(--border);font-size:14px;font-weight:500;padding-left:12px;color:var(--muted)}
+#tour p{color:#52637c;font-size:13px;line-height:1.6;margin-top:5px}
+#tour-close{padding:7px;border-radius:50%;background:#f2f5fa;align-self:flex-start}
+.tour-body{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;padding:24px 26px 20px}
+#tour-film{width:100%;aspect-ratio:16/9;background:#101735;display:block;border-radius:10px}
+#tour #tour-player{margin-top:10px}
+.tour-links{margin-top:12px;font-size:13px}
+.tour-links a{color:var(--blue)}
+.tour-links a:hover{text-decoration:underline}
+#tour-counters{gap:8px;min-height:28px}
+#tour-counters span,.tour-issue{font-weight:600;color:#a84813;font-size:12px}
+#tour-counters span{border-radius:6px;background:#fff2e6;padding:4px 10px}
+#tour-counters span+span{background:#f0ecff;color:#6643bc}
+#tour table{border-collapse:collapse;width:100%;margin-top:12px;font-size:14px}
+#tour th,#tour td{padding:9px 6px;border-bottom:1px solid var(--thin);text-align:center}
+#tour th:first-child{text-align:left}
+#tour thead th{color:var(--muted);font-size:13px;font-weight:500;background:#f7f9fd}
+.tour-issue{margin-left:7px}
+#tour td button{font:14px/1.65 Consolas,monospace;margin:auto;color:#475875;padding:3px 8px;border-radius:6px;text-decoration:underline;text-underline-offset:3px}
+#tour td button:hover{background:#edf2ff;color:var(--blue)}
+#tour .tour-changed td:last-child button{color:#047555;background:#e6f7f2;font-weight:600}
+#tour #tour-position{min-height:22px;margin-top:10px;color:#405ae9}
+.tour-foot{background:#f6f8ff;border-top:1px solid var(--thin)}
+#tour-status{font-size:16px}
+[data-result=verified] #tour-status{color:#047555}
+[data-result=failed] #tour-status{color:#a33618}
+#tour-copy{padding:0 18px;font-size:14px}
+@media(max-width:760px){
+  #tour{width:min(94%,490px)}
+  .tour-body{grid-template-columns:100%;gap:16px;padding:14px 16px}
+  .tour-head,.tour-foot{padding:14px 16px;gap:10px}
+  .tour-head h2{font-size:18px}
+  .tour-foot{align-items:stretch;flex-direction:column}
+  #tour th,#tour td{padding:5px 2px}
+  #tour td button{padding:3px 5px}
+  #tour table{font-size:13px;margin-top:7px}
+  .tour-issue{margin-left:4px}
+  #tour #tour-position:empty{display:none}
+  .tour-links{margin-top:6px}
+}
+@media(max-width:720px){
+  .intro-title{gap:10px}
+  #try-sample{font-size:12px;padding:5px 10px 5px 7px;gap:4px}
+  #wave{display:none}
+}
+@media(max-width:365px){
+  .intro-title{gap:6px;flex-wrap:wrap}
+  .intro h1{font-size:21px}
+  .tour-head span{font-size:12px}
+  .tour-issue{display:block}
+}

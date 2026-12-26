@@ -46,7 +46,7 @@ async function copyAndCheck(file, plan, current, progress) {
 
 // Verify the finished Blob against the plan, including all untouched ranges.
 // Output offsets differ from input offsets when the timeline changes size.
-async function rebuildCopy(file, plan, current, progress) {
+export async function rebuildCopy(file, plan, current, progress) {
   const parts=[], spans=[]
   let pos=0, written=0
   function gap(end) {

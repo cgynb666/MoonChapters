@@ -55,7 +55,7 @@ def exercise(page):
     page.click('[data-preset="2"]')
     expect(page.locator('#counts')).to_have_text('正常 4')
     page.click('#guide')
-    expect(page.locator('dialog')).to_be_visible()
+    expect(page.locator('#help')).to_be_visible()
     page.keyboard.press('Escape')
     page.click('#clear')
     assert not left.input_value() and not right.input_value()
