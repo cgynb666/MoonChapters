@@ -1,5 +1,5 @@
 ///|
-/// Three disjoint edits in input coordinates. Copy all gaps unchanged.
+/// Ordered disjoint edits in input coordinates. Copy all gaps unchanged.
 pub struct RebuildEdit {
   offset : Int64
   remove_bytes : Int64
@@ -13,6 +13,8 @@ pub struct ChapterRebuild {
   priv changes : Array[RebuildEdit]
   priv target : Array[Entry]
   priv nero : Array[Entry]?
+  priv regions : Int32
+  priv extended : Bool
   priv duration : Time
 }
 
@@ -30,6 +32,8 @@ pub fn ChapterRebuild::chapters(self : ChapterRebuild) -> Array[Entry] {
 /// Exact output tables, including the actual rounded Nero starts.
 pub fn ChapterRebuild::preview_json(self : ChapterRebuild) -> Json {
   {
+    "chapter_regions": self.regions,
+    "extended_tail": self.extended,
     "output_size": self.output_size.to_double(),
     "quicktime": audit_entries(self.target),
     "nero": match self.nero {
@@ -113,7 +117,7 @@ pub fn ChapterRebuildReader::feed(
         guard p.phase is Titles(plan, _) else {
           raise Input("重建需要现有 QuickTime 章节轨")
         }
-        ignore(repair_layout(bytes[:], at, plan, p.media))
+        ignore(repair_layout(bytes[:], at, plan, p.media, replace_table=true))
         self.raw = Some(bytes)
       }
       Titles(_, _) => {
@@ -148,7 +152,8 @@ pub fn ChapterRebuildReader::plan(
     raise Input("成片读取未完成")
   }
   let a = p.audit()
-  let data = rebuild_data(a, original, plan.unit)
+  let tables = rebuild_data(a, original, plan.unit)
+  let data = { ..tables, clock: chapter_clock(raw[:], a, plan.unit), }
   guard a.playback is Some(duration) else {
     raise Input("无法确认播放时长")
   }
@@ -161,14 +166,12 @@ pub fn ChapterRebuildReader::plan(
     Input(_) => false
   }
   guard !identical else { raise Input("两份章节已相同，无需重建") }
-  let first = plan.samples[0].span.offset
-  let mut end = first
-  for s in plan.samples {
-    guard s.span.offset == end else {
-      raise Input("仅支持章节样本连续排列的成片")
-    }
-    end += s.span.length.to_int64()
-  }
+  // Pack all new samples in the last physical run. Clear earlier runs
+  // without shifting any gap or leaving abandoned title text in the copy.
+  let regions = chapter_regions(plan.samples)
+  let last = regions[regions.length() - 1]
+  let first = last.offset
+  let end = first + last.length.to_int64()
   let delta = data.samples.length().to_int64() - (end - first)
   let (lo, hi) = p.media[0]
   let new_header = rebuild_header("mdat", hi - lo + delta)
@@ -199,8 +202,18 @@ pub fn ChapterRebuildReader::plan(
     },
     { offset: first, remove_bytes: end - first, replacement: data.samples, },
   ]
+  for i in 0..<(regions.length() - 1) {
+    let r = regions[i]
+    changes.push({
+      offset: r.offset,
+      remove_bytes: r.length.to_int64(),
+      replacement: Bytes::make(r.length, 0),
+    })
+  }
   changes.sort_by_key(fn(e) { e.offset })
   {
+    regions: regions.length(),
+    extended: data.clock is Some(_),
     size: p.size,
     output_size,
     changes,

@@ -1,5 +1,6 @@
 ///|
 priv struct ChapterData {
+  clock : ChapterClock?
   samples : Bytes
   times : Bytes
   sizes : Bytes
@@ -47,7 +48,7 @@ fn rebuild_ticks(t : Time, hz : BigInt) -> BigInt raise Invalid {
 }
 
 ///|
-/// Keep the target's media clock, edit list and track duration unchanged.
+/// Preserve the target timescale. Only the chapter end may be extended.
 /// Do not round a boundary to make the reference fit the target.
 fn rebuild_data(
   a : Mp4Audit,
@@ -70,10 +71,10 @@ fn rebuild_data(
   }
   guard a.quicktime.last() is Some(last) &&
     last.end is Some(tail) &&
-    tail.n * p.d == p.n * tail.d &&
+    tail.n * p.d <= p.n * tail.d &&
     unit.n == 1N &&
     unit.d > 0N else {
-    raise Input("成片章节轨的总时长必须与播放时长相同")
+    raise Input("成片章节轨不能超出播放时长")
   }
   let n = r.quicktime.length()
   let dual = a.nero is Some(_)
@@ -155,6 +156,7 @@ fn rebuild_data(
     raise Input("原件章节未覆盖到播放末尾")
   }
   {
+    clock: None,
     samples: samples.to_bytes(),
     times: times.to_bytes(),
     sizes: sizes.to_bytes(),

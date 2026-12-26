@@ -66,6 +66,38 @@ fn rebuild_children(
         let t = mp_track(b)
         rebuild_children(tag, b, t.kind == "text", data, layout)[:]
       }
+      ("minf", "hdlr") => {
+        guard b.length() >= 24 &&
+          mp_num(b, 0, 4) == 0L &&
+          mp_tag(b, 4) == "dhlr" else {
+          raise Input("不支持的媒体数据处理器")
+        }
+        b
+      }
+      ("minf", "nmhd") => {
+        guard b.length() == 4 && mp_num(b, 0, 4) == 0L else {
+          raise Input("无效的空媒体头")
+        }
+        b
+      }
+      ("trak", "udta") => {
+        let tags = mp_boxes(b, udta=true)
+        for entry in tags.items {
+          guard entry.0 == "name" || entry.0 == "titl" || entry.0 == "free" else {
+            raise Input("不支持轨道元数据：" + entry.0)
+          }
+        }
+        b
+      }
+      ("moov", "meta") => {
+        guard b.length() >= 4 else { raise Input("影片元数据截断") }
+        let meta = mp_boxes(b[4:])
+        guard meta.need("hdlr").length() >= 24 &&
+          meta.optional("ilst") is Some(_) else {
+          raise Input("不支持该影片元数据")
+        }
+        rebuild_children(tag, b, chapter, data, layout)[:]
+      }
       ("moov", "udta")
       | ("udta", "meta")
       | ("trak", "mdia")
@@ -97,14 +129,17 @@ fn rebuild_children(
         }
         b
       }
+      ("trak", "tkhd") | ("edts", "elst") | ("mdia", "mdhd") =>
+        if chapter && data.clock is Some(clock) {
+          retime_chapter(tag, b, clock)[:]
+        } else {
+          b
+        }
       ("moov", "mvhd")
       | ("meta", "hdlr")
       | ("meta", "ilst")
       | ("meta", "keys")
-      | ("trak", "tkhd")
-      | ("edts", "elst")
       | ("tref", "chap")
-      | ("mdia", "mdhd")
       | ("mdia", "hdlr")
       | ("minf", "gmhd")
       | ("minf", "vmhd")
@@ -131,4 +166,26 @@ fn rebuild_movie(
   let out = @buffer.Buffer()
   emit_box(out, "moov", rebuild_children("moov", raw, false, data, layout)[:])
   out.to_bytes()
+}
+
+///|
+/// Sample bounds and AV disjointness have already been checked by repair_layout.
+fn chapter_regions(samples : Array[MpSample]) -> Array[Mp4Range] raise Invalid {
+  guard !samples.is_empty() else { raise Input("缺少章节样本") }
+  let sorted = samples.map(fn(s) { s.span })
+  sorted.sort_by_key(fn(s) { s.offset })
+  let runs = [sorted[0]]
+  for i in 1..<sorted.length() {
+    let next = sorted[i]
+    let j = runs.length() - 1
+    let prev = runs[j]
+    let end = prev.offset + prev.length.to_int64()
+    guard end <= next.offset else { raise Input("章节样本重叠") }
+    if end == next.offset {
+      runs[j] = { ..prev, length: prev.length + next.length, }
+    } else {
+      runs.push(next)
+    }
+  }
+  runs
 }
