@@ -36,4 +36,19 @@ with tempfile.TemporaryDirectory() as tmp:
         assert t['pairs'][0]['title_differs']
     broken, good = compare(2,a,a.with_suffix('.missing'),a,b)
     assert broken['side'] == 'processed' and good['report'] == change['report']
+    longer = movie('改为较长标题')
+    destination = Path(tmp)/'重建副本.m4b'
+    original = b.read_bytes()
+    plan, = compare(0,'--preview-rebuild',longer,b)
+    assert not destination.exists() and plan['preview']['changed']
+    result, = compare(0,'--rebuild',longer,b,destination)
+    assert result['verified'] and result['chapters']==1
+    assert result['output_size']==destination.stat().st_size==plan['output_size']
+    saved = destination.read_bytes()
+    compare(2,'--rebuild',longer,b,destination)
+    compare(2,'--rebuild',longer,b,b)
+    assert destination.read_bytes()==saved and b.read_bytes()==original
+    rebuilt, = compare(0,longer,destination)
+    assert not rebuilt['report']['changed']
+    print('Native preview, rebuild, read-back and exclusive creation passed.')
     print('Native range I/O, UTF-8 paths, batch isolation and exit codes passed.')

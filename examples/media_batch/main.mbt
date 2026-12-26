@@ -2,19 +2,29 @@
 fn read(path : String) -> @mc.Mp4Audit raise {
   let file = @fs.open(path, mode=ReadOnly)
   defer file.close()
+  audit_file(file)
+}
+
+///|
+fn read_range(file : @fs.File, offset : Int64, length : Int32) -> Bytes raise {
+  let bytes : FixedArray[Byte] = FixedArray::make(length, 0)
+  let mut n = 0
+  while n < length {
+    let count = file.read_into_at(
+      bytes.mut_view(start=n),
+      position=offset + n.to_int64(),
+    )
+    guard count > 0 else { raise @mc.Invalid::Input("文件读取不完整") }
+    n += count
+  }
+  Bytes::from_array(bytes[:])
+}
+
+///|
+fn audit_file(file : @fs.File) -> @mc.Mp4Audit raise {
   let probe = @mc.Mp4Probe::new_audit(file.size())
   while probe.request() is Some(r) {
-    let bytes : FixedArray[Byte] = FixedArray::make(r.length, 0)
-    let mut n = 0
-    while n < r.length {
-      let count = file.read_into_at(
-        bytes.mut_view(start=n),
-        position=r.offset + n.to_int64(),
-      )
-      guard count > 0 else { raise @mc.Invalid::Input("文件读取不完整") }
-      n += count
-    }
-    probe.feed(r.offset, Bytes::from_array(bytes[:]))
+    probe.feed(r.offset, read_range(file, r.offset, r.length))
   }
   probe.audit()
 }
@@ -22,6 +32,35 @@ fn read(path : String) -> @mc.Mp4Audit raise {
 ///|
 fn main {
   let args = @env.args()
+  if args.length() > 1 &&
+    (args[1] == "--preview-rebuild" || args[1] == "--rebuild") {
+    let preview = args[1] == "--preview-rebuild"
+    let mut failed = false
+    let result : Json = try {
+      guard args.length() == (if preview { 4 } else { 5 }) else {
+        raise @mc.Invalid::Input(
+          "请提供原件、成片，写入时还需新副本路径",
+        )
+      }
+      rebuild(args[2], args[3], if preview { None } else { Some(args[4]) })
+    } catch {
+      @mc.Invalid::Input(msg) => {
+        failed = true
+        { "error": msg }
+      }
+      _ => {
+        failed = true
+        {
+          "error": "重建未完成，请检查输入和新文件路径。若有未校验副本请勿使用。",
+        }
+      }
+    }
+    println(result.stringify())
+    if failed {
+      @env.exit(2)
+    }
+    return
+  }
   guard args.length() >= 3 && args.length() % 2 == 1 else {
     println(
       "Usage: media_batch original.mp4 processed.mp4 [before.m4b after.m4b ...]",
