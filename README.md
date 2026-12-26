@@ -64,7 +64,16 @@ moon run . --target native --release -- --preview-rebuild "可信原件.m4b" "�
 moon run . --target native --release -- --rebuild "可信原件.m4b" "成片.m4b" "新副本.m4b"
 ```
 
-**独立验证**。在仓库根目录构建 JS 并执行 `node web/build.mjs`。安装 Chrome、Python Playwright、Mutagen、FFmpeg 和 ffprobe 后运行 `python -B web/verify_rebuild.py`。测试从断网浏览器下载副本，用 ffprobe 检查起止和标题，逐轨逐包比较音视频数据哈希、时间戳、时长、大小与编码参数，用 Mutagen 检查 Nero 和标签。4 GiB 边界由单元测试模拟，未使用 4 GiB 实体样片。
+**独立验证**。在仓库根目录构建 JS 并执行 `node web/build.mjs`。安装 Chrome、Python Playwright、Mutagen、FFmpeg 和 ffprobe 后运行 `python -B web/verify_rebuild.py`。测试从断网浏览器下载副本，用 ffprobe 检查起止和标题，逐轨逐包比较音视频数据哈希、时间戳、时长、大小与编码参数，用 Mutagen 检查 Nero 和标签。
+
+**验证范围**。以下记录来自本地兼容性测试，仓库的自动化回归使用合成样片。
+
+| 样本 | 实际验证内容 |
+| --- | --- |
+| 1 份完整 CC0 视频 | 用修改首章标题的副本作参照。重建后 600 个视频包与 939 个音频包的哈希和时序一致，FFmpeg 完整解码通过。 |
+| 4 份有声书索引缓存 | 按原偏移放回索引和章节字节，使用构造的参照检查交错布局和提前结束的章节轨。共 59 章，按预览规则去除首尾空白后，标题与时间回读相符。其中 15 个标题原有前导空格。缓存缺少音频主体，无法验证完整音频或播放效果。 |
+
+4 GiB 边界由单元测试模拟。尚未验证超过 4 GiB 的实体文件或商业播放器的章节跳转。以上样本用于验证特定文件结构，不能据此估算一般文件的成功率。
 
 ### 只有成片时检查内部记录
 

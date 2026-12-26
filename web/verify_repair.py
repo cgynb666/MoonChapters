@@ -163,21 +163,28 @@ def exercise(page,root,url):
         const slice = File.prototype.slice
         File.prototype.slice = function(...args) {
           const part = slice.apply(this,args)
-          if (window.delayRead) {
+          // Rebuilding slices the source for Blob assembly before it reads.
+          // Delay a real read, not a slice which may never be read directly.
+          part.arrayBuffer = () => {
+            const read = () => Blob.prototype.arrayBuffer.call(part)
+            if (!window.delayRead) return read()
             window.delayRead = false
-            part.arrayBuffer = () => new Promise(resolve => {
-              window.resumeRead = () => resolve(Blob.prototype.arrayBuffer.call(part))
-            })
+            return new Promise(resolve => { window.resumeRead = () => resolve(read()) })
           }
           return part
         }
     }""")
-    for action in ['swap','cancel','switch','replace']:
+    for mode,action in [('original','swap'), ('original','cancel'),
+                        ('original','switch'), ('original','replace'),
+                        ('rebuild','cancel'), ('rebuild','replace')]:
         load('original.mp4','both.mp4')
-        preview('original')
+        preview(mode)
         expect(apply).to_be_visible()
-        page.evaluate('window.delayRead = true')
+        if mode=='rebuild':
+            expect(page.locator('#repair-summary')).to_contain_text('副本 2 章')
+        page.evaluate('window.resumeRead = null; window.delayRead = true')
         apply.click()
+        page.wait_for_function("typeof window.resumeRead === 'function'")
         if action=='replace':
             page.set_input_files('[data-side="1"] input',root/'truncated.mp4')
             expect(page.locator('#diff-notes')).to_contain_text('读取失败')
@@ -191,6 +198,7 @@ def exercise(page,root,url):
         expect(save).to_be_hidden()
         expect(apply).to_be_hidden()
         expect(page.locator('#repair-rows')).to_be_empty()
+        expect(page.locator('#repair-summary')).to_be_empty()
     assert not errors,errors
     print('Repair rejection, cancellation and network isolation passed.')
 

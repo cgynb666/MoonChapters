@@ -178,8 +178,11 @@ def exercise(page,root,url):
     status=page.locator('#repair-status')
     apply=page.locator('#repair-apply')
 
+    summary=page.locator('#repair-summary')
+
     def preview(a,b):
         page.click('#diff-clear')
+        expect(summary).to_be_empty()
         for i,f in enumerate((a,b)):
             page.set_input_files(f'[data-side="{i}"] input',root/f)
         page.wait_for_selector('#diff-download:enabled')
@@ -196,17 +199,29 @@ def exercise(page,root,url):
             ('three.m4b','tagged.m4b',3)]):
         preview(a,b)
         expect(apply).to_be_visible()
-        expect(page.locator('#repair-rows')).to_contain_text(f'副本 {count} 章')
+        expect(summary).to_contain_text(f'副本 {count} 章')
         if b in ('front.m4b','back.m4b'):
-            expect(page.locator('#repair-rows')).to_contain_text('分散在 3 段')
+            expect(summary).to_contain_text('分散在 3 段')
         if b=='short.m4b':
-            expect(page.locator('#repair-rows')).to_contain_text('延长到片尾')
+            expect(summary).to_contain_text('延长到片尾')
         if b=='nero.mp4':
             expect(page.locator('#repair-rows')).to_contain_text('Nero 第 2 章')
             expect(page.locator('#repair-rows')).to_contain_text('习题')
-        for w in (320,1280):
+        for w in (320,390,1280):
             page.set_viewport_size({'width':w,'height':880})
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            if b in ('front.m4b','back.m4b'):
+                # Measure the actual scroll viewport, not the page height.
+                assert page.locator('#repair-rows').evaluate("""list => {
+                  const second=list.querySelectorAll('.audit-line')[1]
+                  const note=document.querySelector('#repair-summary .rebuild-count')
+                  const top=note.getBoundingClientRect().top
+                  const fits=second.getBoundingClientRect().bottom<=list.getBoundingClientRect().bottom
+                  list.scrollTop=list.scrollHeight
+                  const fixed=note.getBoundingClientRect().top===top
+                  list.scrollTop=0
+                  return fits && fixed
+                }"""), (b,w)
         apply.click()
         expect(status).to_contain_text('校验通过')
         with page.expect_download() as d:
@@ -264,6 +279,7 @@ def exercise(page,root,url):
     page.select_option('#repair-basis','original')
     expect(apply).to_be_hidden()
     expect(page.locator('#repair-rows')).to_be_empty()
+    expect(summary).to_be_empty()
     preview('three.m4b','original.mp4')
     expect(apply).to_be_visible()
     page.evaluate("""() => {
