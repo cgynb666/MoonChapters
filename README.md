@@ -131,7 +131,7 @@ node --test check.test.mjs export.test.mjs probe_js/bridge.test.mjs
 | `QuickTime` | 将 `chapters` 交给 `align`。条目行号代表从 1 开始的章节序号。 |
 | `NoChapters` | 未找到支持的内嵌章节，无法进行双源核对。 |
 | `NeroOnly` | 仅检测到 Nero 起点。没有独立的末章终点，暂不生成章节。 |
-| `Conflicting` | Nero 和 QuickTime 的章数、标题或起点不一致，暂不选择来源。 |
+| `Conflicting` | 两表的章数、标题或起点不一致，或双表中 Nero 起点未严格递增。暂不选择来源。 |
 
 `playback` 根据启用的音视频轨展示时长、原始时长和单段正常速度编辑表交叉核对。遇到复杂编辑或多轨时长不一致时返回未知。顶层时长可能被章节轨拉长，原始媒体时长可能包含裁剪前的素材。`tail_delta` 是末章终点减播放时长的精确秒数。正数表示越界，负数表示留白，缺少可靠依据时返回未知。结果只描述元数据，不判断内容是否缺失。
 
@@ -144,7 +144,8 @@ node --test check.test.mjs export.test.mjs probe_js/bridge.test.mjs
 用 `Mp4Probe::new_audit(size)` 创建探针，按前述 `request()` 和 `feed()` 循环供给数据，最后调用 `audit()` 取得 [Mp4Audit](mp4_audit.mbt)。普通 `new` 仍在读到零时长时立即拒绝。审计模式仅在样本数量、总时长和位置等结构校验都成立时保留零时长记录，`finish()` 仍会拒绝它。截断、未知偏移或超出读取预算时终止，不能把部分结果当成完整审计。CLI 和 Mooncakes 0.1.0 均未提供此接口。
 
 - `quicktime` 与 `nero` 按原始顺序保存章号、去掉首尾空白的标题、起点和刻度。时间均为分数秒。Nero 没有独立终点，缺少 chpl 与存在空表分别表示为 `None` 和 `Some([])`。
-- `source` 沿用原探针的来源判定。请同时检查 `zero_qt`、`nonincreasing_nero` 和 `pairing_error`。例如两表都从零开始重复记录同一时间时，来源相符仍可能有时间异常。网页 JSON 将 QuickTime 单表与双表相符细分为 `qt-only` 和 `both`。
+- 审计的 `source` 只描述来源及两表间的差异。请同时检查 `zero_qt`、`nonincreasing_nero` 和 `pairing_error`。网页 JSON 将 QuickTime 单表与双表相符细分为 `qt-only` 和 `both`。即使每个起点都在精度容差内，只要 Nero 记录重复或倒序，严格导入和网页都会拦截，审计仍保留两边的值。
+- Nero 标题的长度字段最多表示 255 字节。封装器若在 UTF-8 字符中间截断标题，读取会中止，不尝试猜测残缺的字符。若截断后仍是有效文本，按实际存储的标题比较。
 - `pairs` 通过两侧从 1 开始的章号引用原记录。差值为 Nero 起点减 QuickTime 起点。非零差值在一个 Nero 刻度或半个 QuickTime 刻度之内时标为 `WithinPrecision`。这个容差只用于解释精度，不会改写时间。
 - 冲突时按标题顺序找最长公共子序列，保留全部最优候选。同一非空 `group` 内的配对是互斥选项。时间严格递增时，在唯一匹配围出的空档内再按相同起点比较不同标题。空档两侧都只有一章时也接受刻度内微差。未落入任何配对的记录列在 `unpaired_qt` 和 `unpaired_nero`。超过 20,000 对候选时只保留两表及错误信息，不推测缺章。
 - `track_times` 列出启用的音视频轨和可核实的播放时长。当轨道时长有分歧或编辑范围不明时，`playback` 为空，不根据章节推算真实片尾。

@@ -126,7 +126,7 @@ fn mp_pairs(
 
 ///|
 fn MpPlan::audit(self : MpPlan, a : Array[Entry]) -> Mp4Audit {
-  let source = self.finish(a).source
+  let source = self.source(a)
   let zero_qt = []
   for x in a {
     if mp_zero(x) {

@@ -134,29 +134,47 @@ fn mp_plan(
 }
 
 ///|
-fn MpPlan::finish(self : MpPlan, entries : Array[Entry]) -> Mp4Info {
-  let playback = self.playback
+/// Agreement between sources is separate from validity within each source.
+fn MpPlan::source(self : MpPlan, entries : Array[Entry]) -> Mp4Source {
   if entries.is_empty() {
-    let source = if self.nero is Some(n) && !n.is_empty() {
-      NeroOnly
-    } else {
-      NoChapters
+    if self.nero is Some(n) && !n.is_empty() {
+      return NeroOnly
     }
-    return { source, playback, chapters: [], tail_delta: None, }
+    return NoChapters
   }
   if self.nero is Some(n) {
-    let mut conflict = n.length() != entries.length()
+    if n.length() != entries.length() {
+      return Conflicting
+    }
     for i, x in n {
-      if conflict {
-        break
-      }
-      let a = entries[i].start
       // Compare at the coarser precision. Older muxers round QuickTime
       // samples to milliseconds but keep Nero times in 100 ns units.
-      conflict = entries[i].title != x.1 || !mp_close(a, x.0, self.unit)
+      if entries[i].title != x.1 || !mp_close(entries[i].start, x.0, self.unit) {
+        return Conflicting
+      }
     }
-    if conflict {
-      return { source: Conflicting, playback, chapters: [], tail_delta: None, }
+  }
+  QuickTime
+}
+
+///|
+fn MpPlan::finish(self : MpPlan, entries : Array[Entry]) -> Mp4Info {
+  let playback = self.playback
+  let source = self.source(entries)
+  guard source is QuickTime else {
+    return { source, playback, chapters: [], tail_delta: None, }
+  }
+  // Adjacent half-tick windows touch. Even matching starts can coincide.
+  if self.nero is Some(rows) {
+    for i = 1; i < rows.length(); i = i + 1 {
+      if rows[i].0 <= rows[i - 1].0 {
+        return {
+          source: Conflicting,
+          playback,
+          chapters: [],
+          tail_delta: None,
+        }
+      }
     }
   }
   let tail_delta = match (playback, entries[entries.length() - 1].end) {

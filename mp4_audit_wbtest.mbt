@@ -76,6 +76,69 @@ test "Nero minus QuickTime retains the exact signed residual and source scales" 
 }
 
 ///|
+test "half-tick tolerance cannot make repeated Nero starts safe for strict import" {
+  let unit = ratio(1N, 1000N)
+  let a : Entry = {
+    title: "A",
+    line: 1,
+    scale: Some(unit),
+    start: ratio(0N, 1N),
+    end: Some(unit),
+  }
+  let entries = [
+    a,
+    { ..a, title: "B", line: 2, start: unit, end: Some(ratio(1N, 1N)), },
+  ]
+  for second in [5000N, 5001N] {
+    let plan : MpPlan = {
+      playback: None,
+      track_times: [],
+      nero: Some([(5000N, "A"), (second, "B")]),
+      unit,
+      samples: [],
+    }
+    let report = plan.audit(entries)
+    assert_true(report.pairs.length() == 2)
+    for p in report.pairs {
+      assert_true(p.timing is WithinPrecision)
+    }
+    let info = plan.finish(entries)
+    if second == 5000N {
+      assert_true(report.nonincreasing_nero == [2])
+      assert_true(
+        info.source is Conflicting &&
+        info.chapters.is_empty() &&
+        info.tail_delta is None,
+      )
+    } else {
+      assert_true(report.nonincreasing_nero.is_empty())
+      assert_true(info.source is QuickTime && info.chapters.length() == 2)
+    }
+  }
+}
+
+///|
+test "a Nero title cut inside a UTF-8 character is never guessed" {
+  // One ASCII byte and 85 three-byte characters need 256 bytes.
+  let title = @utf8.encode("A" + "课".repeat(85))
+  let data = mp_join([
+    mp_be(0),
+    b"\x01",
+    mp_be(0),
+    mp_be(0),
+    b"\xff",
+    title[:255].to_owned(),
+  ])
+  let rejected = try {
+    ignore(mp_nero(data[:]))
+    false
+  } catch {
+    Input(msg) => msg.contains("UTF-8")
+  }
+  assert_true(rejected)
+}
+
+///|
 test "absence, an empty box and a broken sequence are distinct" {
   let absent = test_audit("00:00 A", None)
   let empty = test_audit("00:00 A", Some([]))
