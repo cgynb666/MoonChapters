@@ -135,8 +135,16 @@ fn rebuild_children(
         } else {
           b
         }
-      ("moov", "mvhd")
-      | ("meta", "hdlr")
+      ("moov", "mvhd") =>
+        if data.create is Some(t) {
+          let clock = @buffer.Buffer()
+          clock.write_bytesview(b[:b.length() - 4])
+          clock.write_int_be((t.id + 1L).to_int())
+          clock.to_bytes()[:]
+        } else {
+          b
+        }
+      ("meta", "hdlr")
       | ("meta", "ilst")
       | ("meta", "keys")
       | ("tref", "chap")
@@ -152,6 +160,16 @@ fn rebuild_children(
     emit_box(out, name, value)
     guard out.length() <= 33554432 else {
       raise Input("新索引超过 32 MiB")
+    }
+  }
+  if data.create is Some(t) {
+    if parent == "trak" {
+      out.write_bytesview(atom("tref", [atom("chap", [words([t.id])])])[:])
+    } else if parent == "moov" {
+      out.write_bytesview(t.encode(data, layout.first + layout.shift)[:])
+    }
+    guard out.length() <= 33554432 else {
+      raise Input("新增章节后索引超过 32 MiB")
     }
   }
   out.to_bytes()

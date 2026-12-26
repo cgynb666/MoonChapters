@@ -1,5 +1,6 @@
 ///|
 /// Ordered disjoint edits in input coordinates. Copy all gaps unchanged.
+/// A zero remove_bytes inserts bytes without consuming the source.
 pub struct RebuildEdit {
   offset : Int64
   remove_bytes : Int64
@@ -32,6 +33,7 @@ pub fn ChapterRebuild::chapters(self : ChapterRebuild) -> Array[Entry] {
 /// Exact output tables, including the actual rounded Nero starts.
 pub fn ChapterRebuild::preview_json(self : ChapterRebuild) -> Json {
   {
+    "new_track": self.regions == 0,
     "chapter_regions": self.regions,
     "extended_tail": self.extended,
     "output_size": self.output_size.to_double(),
@@ -60,6 +62,7 @@ pub fn ChapterRebuild::verify(
 
 ///|
 pub struct ChapterRebuildReader {
+  priv allow_new : Bool
   priv probe : Mp4Probe
   priv mut raw : Bytes?
   priv mut movie_start : Int64
@@ -71,6 +74,7 @@ pub fn ChapterRebuildReader::new(
   size : Int64,
 ) -> ChapterRebuildReader raise Invalid {
   {
+    allow_new: false,
     probe: Mp4Probe::new_audit(size),
     raw: None,
     movie_start: -1L,
@@ -114,10 +118,17 @@ pub fn ChapterRebuildReader::feed(
         }
       }
       Movie(_) => {
-        guard p.phase is Titles(plan, _) else {
-          raise Input("重建需要现有 QuickTime 章节轨")
+        match p.phase {
+          Titles(plan, _) =>
+            ignore(
+              repair_layout(bytes[:], at, plan, p.media, replace_table=true),
+            )
+          Complete(plan, _) if self.allow_new && plan.nero is None => ()
+          _ =>
+            raise Input(
+              "重建需要现有 QuickTime 章节轨，暂不支持仅含 Nero 表的文件",
+            )
         }
-        ignore(repair_layout(bytes[:], at, plan, p.media, replace_table=true))
         self.raw = Some(bytes)
       }
       Titles(_, _) => {
@@ -144,6 +155,19 @@ pub fn ChapterRebuildReader::plan(
   original : Mp4Audit,
 ) -> ChapterRebuild raise Invalid {
   let p = self.probe
+  guard p.phase is Complete(plan, _) && !plan.samples.is_empty() else {
+    raise Input("成片读取未完成")
+  }
+  let a = p.audit()
+  self.assemble(rebuild_data(a, original, plan.unit))
+}
+
+///|
+fn ChapterRebuildReader::assemble(
+  self : ChapterRebuildReader,
+  tables : ChapterData,
+) -> ChapterRebuild raise Invalid {
+  let p = self.probe
   guard p.phase is Complete(plan, _) &&
     self.raw is Some(raw) &&
     p.movie is Some(movie) &&
@@ -152,8 +176,11 @@ pub fn ChapterRebuildReader::plan(
     raise Input("成片读取未完成")
   }
   let a = p.audit()
-  let tables = rebuild_data(a, original, plan.unit)
-  let data = { ..tables, clock: chapter_clock(raw[:], a, plan.unit), }
+  let data = if tables.create is Some(_) {
+    tables
+  } else {
+    { ..tables, clock: chapter_clock(raw[:], a, plan.unit), }
+  }
   guard a.playback is Some(duration) else {
     raise Input("无法确认播放时长")
   }
@@ -168,12 +195,16 @@ pub fn ChapterRebuildReader::plan(
   guard !identical else { raise Input("两份章节已相同，无需重建") }
   // Pack all new samples in the last physical run. Clear earlier runs
   // without shifting any gap or leaving abandoned title text in the copy.
-  let regions = chapter_regions(plan.samples)
-  let last = regions[regions.length() - 1]
+  let (lo, hi) = p.media[0]
+  let regions = if data.create is Some(_) {
+    []
+  } else {
+    chapter_regions(plan.samples)
+  }
+  let last : Mp4Range = regions.last().unwrap_or({ offset: lo, length: 0, })
   let first = last.offset
   let end = first + last.length.to_int64()
   let delta = data.samples.length().to_int64() - (end - first)
-  let (lo, hi) = p.media[0]
   let new_header = rebuild_header("mdat", hi - lo + delta)
   let header_delta = new_header.length().to_int64() - (lo - self.media_start)
   let old_movie = movie.offset - self.movie_start + movie.length.to_int64()
@@ -202,7 +233,7 @@ pub fn ChapterRebuildReader::plan(
     },
     { offset: first, remove_bytes: end - first, replacement: data.samples, },
   ]
-  for i in 0..<(regions.length() - 1) {
+  for i in 0..<(regions.length() - 1).max(0) {
     let r = regions[i]
     changes.push({
       offset: r.offset,

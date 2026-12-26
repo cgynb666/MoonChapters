@@ -1,6 +1,7 @@
 ///|
 priv struct ChapterData {
   clock : ChapterClock?
+  create : NewTextTrack?
   samples : Bytes
   times : Bytes
   sizes : Bytes
@@ -76,8 +77,17 @@ fn rebuild_data(
     unit.d > 0N else {
     raise Input("成片章节轨不能超出播放时长")
   }
-  let n = r.quicktime.length()
-  let dual = a.nero is Some(_)
+  build_chapter_tables(r.quicktime, p, unit, a.nero is Some(_))
+}
+
+///|
+fn build_chapter_tables(
+  entries : Array[Entry],
+  p : Time,
+  unit : Time,
+  dual : Bool,
+) -> ChapterData raise Invalid {
+  let n = entries.length()
   guard n <= 2000 && (!dual || n <= 255) else {
     raise Input("目标章数超过当前格式限制，Nero 最多 255 章")
   }
@@ -104,7 +114,7 @@ fn rebuild_data(
   }
   let mut prev = 0N
   let mut prev_nero = -1N
-  for i, e in r.quicktime {
+  for i, e in entries {
     guard e.end is Some(end) else { raise Input("原件章节缺少终点") }
     let start = rebuild_ticks(e.start, unit.d)
     let stop = rebuild_ticks(end, unit.d)
@@ -157,6 +167,7 @@ fn rebuild_data(
   }
   {
     clock: None,
+    create: None,
     samples: samples.to_bytes(),
     times: times.to_bytes(),
     sizes: sizes.to_bytes(),
