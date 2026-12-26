@@ -37,6 +37,7 @@ jobs:
       - name: Check native core and run standalone batch consumer
         run: |
           moon test --target native
+          moon update
           python3 -B examples/media_batch/verify.py
       - name: Build and exercise the offline demo in Chrome
         run: |
