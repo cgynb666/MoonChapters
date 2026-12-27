@@ -1,10 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { probe } from '../_build/js/release/build/probe_js/probe_js.js'
+import { probe, open_aac } from '../_build/js/release/build/probe_js/probe_js.js'
 import { open_repair } from '../_build/js/release/build/js/js.js'
 
 const empty = new Uint8Array()
 const header = Uint8Array.of(0, 0, 0, 8, 102, 114, 101, 101)
+
+test('AAC bridge rejects unsafe sizes, wrong side, offsets, short reads and restarts', () => {
+  for (const size of [NaN, 1.5, Infinity, 2 ** 53, 7]) {
+    assert.equal(JSON.parse(open_aac(64, size)(-1, -1, empty)).status, 'unverifiable')
+  }
+  for (const [side, at, bytes] of [[1,0,header],[0,0.5,header],[0,0,empty],[-1,-1,empty],[2,0,header]]) {
+    const next = open_aac(64, 64)
+    assert.deepEqual(JSON.parse(next(-1, -1, empty)), {side:0, offset:0, length:8})
+    assert.equal(JSON.parse(next(side, at, bytes)).status, 'unverifiable')
+    assert.equal(JSON.parse(next(0, 0, header)).status, 'unverifiable')
+  }
+})
 
 test('probe rejects fractional and unsafe size values before conversion', () => {
   for (const size of [16.7, -5, Infinity, NaN, 2 ** 53]) {

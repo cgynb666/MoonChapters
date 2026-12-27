@@ -28,7 +28,10 @@ pub fn AacVerdict::to_json(self : AacVerdict) -> Json {
       {
         "status": "different",
         "reason": reason,
-        "packet": @json.ToJson::to_json(packet),
+        "packet": match packet {
+          Some(n) => @json.ToJson::to_json(n)
+          None => Json::null()
+        },
         "time_s": media_stamp(time),
       }
     Unverifiable(reason) => { "status": "unverifiable", "reason": reason }
