@@ -55,6 +55,7 @@ jobs:
           python -B web/verify_sample.py
           python -B web/verify_long.py --native
           python -B web/verify_reference.py --native
+          python -B web/verify_listening.py
       - name: Optional AAC benchmark on a pinned public LibriVox recording
         if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[aac-public-sample]')
         run: |
