@@ -63,7 +63,7 @@ pub fn open_repair(
         }
       },
     )
-    Json::object({ "edits": rows }).stringify()
+    Json::object({ "edits": rows, "requires_aac": plan.requires_aac() }).stringify()
   })
 }
 

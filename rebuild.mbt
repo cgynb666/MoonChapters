@@ -33,7 +33,7 @@ pub fn ChapterRebuild::chapters(self : ChapterRebuild) -> Array[Entry] {
 }
 
 ///|
-/// True for reference plans that downscale or write long durations.
+/// Required for single audio pairs and reference plans with a clock change or wide duration.
 /// Hosts that borrow a reference must verify the audio before applying it.
 pub fn ChapterRebuild::requires_aac(self : ChapterRebuild) -> Bool {
   self.check_reference
@@ -177,14 +177,14 @@ pub fn ChapterRebuildReader::plan(
     raise Input("成片读取未完成")
   }
   let a = p.audit()
-  self.assemble(rebuild_data(a, original, plan.unit), reference=true)
+  self.assemble(rebuild_data(a, original, plan.unit), reference=Some(original))
 }
 
 ///|
 fn ChapterRebuildReader::assemble(
   self : ChapterRebuildReader,
   tables : ChapterData,
-  reference~ : Bool = false,
+  reference~ : Mp4Audit? = None,
 ) -> ChapterRebuild raise Invalid {
   let p = self.probe
   guard p.phase is Complete(plan, _) &&
@@ -265,14 +265,17 @@ fn ChapterRebuildReader::assemble(
   changes.sort_by_key(fn(e) { e.offset })
   {
     regions: regions.length(),
-    check_reference: reference &&
-    (match data.clock {
-      Some(c) =>
-        BigInt::from_int64(c.hz) != plan.unit.d ||
-        c.movie_ticks >= 4294967295L ||
-        c.track_ticks >= 4294967295L
-      None => false
-    }),
+    check_reference: reference is Some(r) &&
+    (
+      single_audio_pair(a, r) ||
+      (match data.clock {
+        Some(c) =>
+          BigInt::from_int64(c.hz) != plan.unit.d ||
+          c.movie_ticks >= 4294967295L ||
+          c.track_ticks >= 4294967295L
+        None => false
+      })
+    ),
     old_hz: match data.create {
       Some(t) => t.scale
       None => plan.unit.d.to_int64()

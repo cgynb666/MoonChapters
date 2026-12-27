@@ -120,6 +120,30 @@ export function createRepair({$, add, clock, slots, active, open_aac, open_repai
     reset(false)
     status.textContent=err instanceof DOMException ? '文件读取失败，请重新选择成片。' : err.message
   }
+  async function verifyReference(a,b,result,current) {
+    if (result.requires_aac===false) {
+      add(summary,'p','rebuild-count','含视频或多轨，未核验音画内容。请人工确认两份文件是同一剪辑版本。')
+      return
+    }
+    if (result.requires_aac!==true) throw Error('无法确认参考文件核验要求，请重新选择。')
+    busy('正在逐包核对两份 AAC 音频…')
+    const files=[a.file,b.file]
+    const feed=open_aac(a.file.size,b.file.size)
+    let q=JSON.parse(feed(-1,-1,new Uint8Array()))
+    while (!q.status) {
+      const bytes=await read(files[q.side],q.offset,q.offset+q.length)
+      if (!current()) return
+      q=JSON.parse(feed(q.side,q.offset,bytes))
+    }
+    if (q.status==='different') {
+      const reasons={volume:'轨音量',configuration:'解码配置或声道字段',presentation:'播放时间线',
+        count:'包数',duration:'包时长',size:'包大小',payload:'包内容'}
+      const at=q.packet?'第 '+q.packet+' 包，':''
+      throw Error('两份 AAC 不一致（'+at+(reasons[q.reason]||'编码音频')+'不同），已停止。请检查原件是否选错或重新编码过。')
+    }
+    if (q.status!=='equal') throw Error('无法核验参考音频，已停止。'+q.reason)
+    add(summary,'p','rebuild-count','已核对 '+q.packets+' 个 AAC 包、轨音量和时间线。请另行确认章节内容。')
+  }
   basis.onchange=()=>reset(false)
   stop.onclick=()=>reset(false)
   preview.onclick=async()=>{
@@ -136,20 +160,8 @@ export function createRepair({$, add, clock, slots, active, open_aac, open_repai
           (at,count,bytes)=>parts.push({at,count,bytes}),verify=>{if(current()) plan={verify,parts}})
         const result=await feedRanges(b.file,next,current)
         if (!current()) return
-        if (result.requires_aac) {
-          busy('长章节需要调整时钟，正在逐包核对两份 AAC 音频…')
-          const files=[a.file,b.file]
-          const feed=open_aac(a.file.size,b.file.size)
-          let q=JSON.parse(feed(-1,-1,new Uint8Array()))
-          while (!q.status) {
-            const bytes=await read(files[q.side],q.offset,q.offset+q.length)
-            if (!current()) return
-            q=JSON.parse(feed(q.side,q.offset,bytes))
-          }
-          if (q.status==='different') throw Error('两份 AAC 不一致'+(q.packet?'（第 '+q.packet+' 包）':'')+'，已停止长章重建。请核对原件。')
-          if (q.status!=='equal') throw Error('无法核验长章参考音频，已停止重建。'+q.reason)
-          add(summary,'p','rebuild-count','已核对 '+q.packets+' 个 AAC 包、轨音量和时间线。请另行确认章节内容。')
-        }
+        if (!textMode) await verifyReference(a,b,result,current)
+        if (!current()) return
         plan.output_size=result.output_size
         const old=b.audit.quicktime, target=result.quicktime
         const time=value=>{
@@ -198,6 +210,8 @@ export function createRepair({$, add, clock, slots, active, open_aac, open_repai
         (replace,verify)=>{if (current()) plan={replace,verify}})
       const result=await feedRanges(b.file,next,current)
       if (!current()) return
+      if (basis.value==='original') await verifyReference(a,b,result,current)
+      if (!current()) return
       plan.edits=result.edits
       for (const e of plan.edits) {
         const line=add(rows,'div','audit-line','')
@@ -214,6 +228,7 @@ export function createRepair({$, add, clock, slots, active, open_aac, open_repai
     } catch (err) { if (current()) failed(err) }
   }
   apply.onclick=async()=>{
+    if (apply.hidden || !plan || !active()) return
     const key=version, file=slots[1].file
     const current=()=>active() && key===version
     busy('正在生成独立副本…')
