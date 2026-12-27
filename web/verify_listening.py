@@ -110,6 +110,15 @@ def verify(browser, folder, site, samples, capture):
     page.wait_for_function('window.live.size===0')
     expect(page.locator('#left')).to_have_value('00:00 私人草稿')
 
+    # Follow the in-dialog instructions with the two actual downloads.
+    page.click('[data-mode=diff]')
+    for i,path in enumerate((bad,restored)):
+        page.set_input_files(f'[data-side="{i}"] input',path)
+        expect(page.locator(f'[data-side="{i}"]')).to_contain_text(f'QuickTime {1+2*i} 章')
+    expect(page.locator('#diff-notes')).to_contain_text('发现变化')
+    expect(page.locator('#diff-groups')).to_contain_text('潮起')
+    expect(page.locator('#diff-groups')).to_contain_text('归航')
+
     # Swap actual embedded bytes, leaving labels and code unchanged.
     text = site.read_text(encoding='utf8')
     aa,bb = [b64encode(f.read_bytes()).decode() for f in (a,b)]
