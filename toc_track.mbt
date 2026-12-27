@@ -19,7 +19,6 @@ fn new_text_track(
   guard mv.length() == 88 + 3 * mp_width(mv) &&
     media.length() == 1 &&
     ticks > 0L &&
-    ticks < 4294967295L &&
     rebuild_ticks(duration, BigInt::from_int64(scale)) ==
     BigInt::from_int64(ticks) else {
     raise Input(
@@ -74,7 +73,7 @@ fn words(xs : Array[Int64]) -> Bytes {
 }
 
 ///|
-/// An untrimmed, disabled QuickTime text track, in movie ticks. The sample
+/// An untrimmed, disabled QuickTime text track. The sample
 /// data is inserted before the first old mdat byte. Track offsets use co64.
 fn NewTextTrack::encode(
   t : NewTextTrack,
@@ -82,13 +81,20 @@ fn NewTextTrack::encode(
   at : Int64,
 ) -> Bytes raise Invalid {
   let matrix = words([65536L, 0L, 0L, 0L, 65536L, 0L, 0L, 0L, 1073741824L])
+  let n = rebuild_ticks(mp_time(t.ticks, t.scale), BigInt::from_int64(data.hz))
+  let clock : ChapterClock = {
+    movie_ticks: t.ticks,
+    track_ticks: n.to_int64(),
+    hz: data.hz,
+    extend_tail: false,
+  }
   let tk = atom("tkhd", [
-    words([2L, 0L, 0L, t.id, 0L, t.ticks]),
+    retime_chapter("tkhd", words([2L, 0L, 0L, t.id, 0L, 0L])[:], clock),
     Bytes::make(16, 0),
     matrix,
     Bytes::make(8, 0),
   ])
-  let md = atom("mdhd", [words([0L, 0L, 0L, t.scale, t.ticks, 0L])])
+  let md = atom("mdhd", [retime_chapter("mdhd", Bytes::make(24, 0)[:], clock)])
   let h = atom("hdlr", [
     Bytes::make(8, 0),
     b"text",
