@@ -39,6 +39,17 @@ pub(all) suberror Invalid {
 }
 
 // Types and methods
+pub(all) enum AacDiffKind {
+  Configuration
+  Presentation
+  Volume
+  Count
+  Duration
+  Size
+  Payload
+}
+pub fn AacDiffKind::code(Self) -> String
+
 pub struct AacRequest {
   side : AacSide
   offset : Int64
@@ -52,7 +63,7 @@ pub(all) enum AacSide {
 
 pub(all) enum AacVerdict {
   Equal(Int32)
-  Different(String, Int32?, Time?)
+  Different(AacDiffKind, Int32?, Time?)
   Unverifiable(String)
 }
 pub fn AacVerdict::to_json(Self) -> @json.Json

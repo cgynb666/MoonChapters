@@ -12,11 +12,35 @@ pub struct AacRequest {
 }
 
 ///|
+pub(all) enum AacDiffKind {
+  Configuration
+  Presentation
+  Volume
+  Count
+  Duration
+  Size
+  Payload
+}
+
+///|
+pub fn AacDiffKind::code(self : AacDiffKind) -> String {
+  match self {
+    Configuration => "configuration"
+    Presentation => "presentation"
+    Volume => "volume"
+    Count => "count"
+    Duration => "duration"
+    Size => "size"
+    Payload => "payload"
+  }
+}
+
+///|
 /// One-based packet and exact reference presentation time, when available.
 /// Different encoded bytes do not imply different works or damaged content.
 pub(all) enum AacVerdict {
   Equal(Int32)
-  Different(String, Int32?, Time?)
+  Different(AacDiffKind, Int32?, Time?)
   Unverifiable(String)
 }
 
@@ -27,7 +51,7 @@ pub fn AacVerdict::to_json(self : AacVerdict) -> Json {
     Different(reason, packet, time) =>
       {
         "status": "different",
-        "reason": reason,
+        "reason": reason.code(),
         "packet": match packet {
           Some(n) => @json.ToJson::to_json(n)
           None => Json::null()
@@ -115,7 +139,7 @@ fn AacCursor::advance(self : AacCursor, n : Int32) -> Unit {
 }
 
 ///|
-fn AacCursor::difference(self : AacCursor, reason : String) -> AacVerdict {
+fn AacCursor::difference(self : AacCursor, reason : AacDiffKind) -> AacVerdict {
   Different(
     reason,
     Some(self.packet + 1),
@@ -204,10 +228,10 @@ fn aac_next(a : AacCursor, b : AacCursor) -> AacPhase raise Invalid {
       b.step.reinterpret_as_uint64() * x.hz.reinterpret_as_uint64()
     if size == 0 {
       if different_step {
-        return Done(a.difference("duration"))
+        return Done(a.difference(Duration))
       }
       if la != lb {
-        return Done(a.difference("size"))
+        return Done(a.difference(Size))
       }
       left = a.offset
       right = b.offset
@@ -232,7 +256,10 @@ fn AacVerifier::start(
   b : AacIndex,
 ) -> AacPhase raise Invalid {
   if !a.config.equal(b.config) || !a.layout.equal(b.layout) {
-    return Done(Different("configuration", None, None))
+    return Done(Different(Configuration, None, None))
+  }
+  if a.volume != b.volume {
+    return Done(Different(Volume, None, None))
   }
   if a.roll != b.roll {
     return Done(Unverifiable("两侧音频预卷分组不同"))
@@ -240,10 +267,10 @@ fn AacVerifier::start(
   if BigInt::from_int64(a.origin) * BigInt::from_int64(b.hz) !=
     BigInt::from_int64(b.origin) * BigInt::from_int64(a.hz) ||
     a.duration.n * b.duration.d != b.duration.n * a.duration.d {
-    return Done(Different("presentation", None, None))
+    return Done(Different(Presentation, None, None))
   }
   if a.count != b.count {
-    return Done(Different("count", None, None))
+    return Done(Different(Count, None, None))
   }
   let x = AacCursor::new(a)
   let y = AacCursor::new(b)
@@ -284,7 +311,7 @@ fn AacVerifier::accept(
         while at < block.length {
           let n = cursor.prepare()
           if !left[at:at + n].equal(data[at:at + n]) {
-            return Done(cursor.difference("payload"))
+            return Done(cursor.difference(Payload))
           }
           cursor.advance(n)
           at += n

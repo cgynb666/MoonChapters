@@ -11,6 +11,8 @@ fn aac_fixture(
   resize~ : Bool = false,
   origin~ : Int32 = 0,
   extra~ : Bytes = b"",
+  volume~ : Int32 = 256,
+  external~ : Bool = false,
   duplicate~ : Bool = false,
 ) -> Bytes {
   let z = mp_be(0)
@@ -58,7 +60,11 @@ fn aac_fixture(
     choices[1],
     extra,
   ])
-  let dref = mp_box(b"dref", [z, one, mp_box(b"url ", [one])])
+  let dref = mp_box(b"dref", [
+    z,
+    one,
+    mp_box(b"url ", [if external { z } else { one }]),
+  ])
   let mdia = mp_box(b"mdia", [
     mp_box(b"mdhd", [z, z, z, mp_be(hz), mp_be(3 * hz)]),
     mp_box(b"hdlr", [z, z, b"soun"]),
@@ -67,7 +73,18 @@ fn aac_fixture(
   let duration = mp_be(if origin == 0 { 3000 } else { 2000 })
   let edit = mp_box(b"elst", [z, one, duration, mp_be(origin), mp_be(65536)])
   let track = mp_box(b"trak", [
-    mp_box(b"tkhd", [one, z, z, one, z, duration]),
+    mp_box(b"tkhd", [
+      one,
+      z,
+      z,
+      one,
+      z,
+      duration,
+      z,
+      z,
+      z,
+      mp_be(volume * 65536),
+    ]),
     mp_box(b"edts", [edit]),
     mdia,
   ])
@@ -114,29 +131,29 @@ test "AAC: a single byte in a later packet, reorder, size or timing only" {
   let a = aac_fixture()
   assert_true(
     aac_test_pair(a, aac_fixture(payload=b"AABBCX"))
-    is Different("payload", Some(3), Some({ n: 2N, d: 1N, })),
+    is Different(Payload, Some(3), Some({ n: 2N, d: 1N, })),
   )
   assert_true(
     aac_test_pair(a, aac_fixture(payload=b"AACCBB"))
-    is Different("payload", Some(2), _),
+    is Different(Payload, Some(2), _),
   )
   assert_true(
     aac_test_pair(a, aac_fixture(split=27, payload=b"AA-BXCC"))
-    is Different("payload", Some(2), _),
+    is Different(Payload, Some(2), _),
   )
   assert_true(
-    aac_test_pair(a, aac_fixture(shift=1)) is Different("duration", Some(2), _),
+    aac_test_pair(a, aac_fixture(shift=1)) is Different(Duration, Some(2), _),
   )
   assert_true(
-    aac_test_pair(a, aac_fixture(resize=true)) is Different("size", Some(1), _),
+    aac_test_pair(a, aac_fixture(resize=true)) is Different(Size, Some(1), _),
   )
   assert_true(
     aac_test_pair(a, aac_fixture(config=b"\x12\x10"))
-    is Different("configuration", _, _),
+    is Different(Configuration, _, _),
   )
   assert_true(
     aac_test_pair(aac_fixture(origin=1), aac_fixture(origin=2))
-    is Different("presentation", _, _),
+    is Different(Presentation, _, _),
   )
 }
 
@@ -176,4 +193,31 @@ test "AAC: invalid reads and cancellation never authorize a match" {
     v.feed(Reference, 0L, b"\x00\x00\x00\x10ftyp")
     assert_true(v.finish() is Unverifiable(_))
   }
+}
+
+///|
+test "AAC: volume is independent of packet bytes and external data is refused" {
+  let a = aac_fixture()
+  let b = aac_fixture(volume=0)
+  assert_true(aac_test_pair(a, b) is Different(Volume, None, None))
+  assert_true(aac_test_pair(b, a) is Different(Volume, None, None))
+  assert_true(aac_test_pair(b, b) is Equal(3))
+  let ext = aac_fixture(external=true)
+  assert_true(
+    aac_test_pair(ext, ext) is Unverifiable("仅支持内嵌媒体数据"),
+  )
+}
+
+///|
+test "AAC: fixed-size sample count bounds cumulative 32-bit ticks" {
+  let table = fn(n) { mp_join([mp_be(0), mp_be(1), mp_be(n)]) }
+  let count = repair_count(table(10000000)[:], 0, base=12)
+  assert_eq(count.to_int64() * 4294967295L, 42949672950000000L)
+  let rejected = try {
+    let _ = repair_count(table(10000001)[:], 0, base=12)
+    false
+  } catch {
+    Input(_) => true
+  }
+  assert_true(rejected)
 }

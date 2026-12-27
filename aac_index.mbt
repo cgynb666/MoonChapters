@@ -4,6 +4,7 @@
 priv struct AacIndex {
   config : BytesView
   layout : BytesView
+  volume : Int64
   roll : Bool
   hz : Int64
   origin : Int64
@@ -116,9 +117,11 @@ fn aac_index(
         "只支持单条已启用的 AAC 音轨和可选文字章节，不核验视频或多音轨",
       )
     }
-    sound = Some(t)
+    let tk = mp_boxes(item.1).need("tkhd")
+    let volume = mp_num(tk, 24 + 3 * mp_width(tk), 2)
+    sound = Some((t, volume))
   }
-  guard sound is Some(t) && t.duration(scale, false) is Some(shown) else {
+  guard sound is Some((t, volume)) && t.duration(scale, false) is Some(shown) else {
     raise Input("音轨缺失或无法解释播放时间线")
   }
   let origin = match t.edits {
@@ -161,6 +164,8 @@ fn aac_index(
     guard n > 0L && samples <= count.to_int64() && step > 0L else {
       raise Input("AAC 样本时间表无效")
     }
+    // repair_count caps total samples (also fixed stsz) at 10^7.
+    // Thus sum(n * uint32_step) <= 42,949,672,950,000,000 < Int64.max.
     ticks += n * step
   }
   guard samples == count.to_int64() && ticks == t.raw else {
@@ -191,6 +196,7 @@ fn aac_index(
   }
   {
     config,
+    volume,
     layout: desc[32:44],
     roll,
     hz: t.hz,
