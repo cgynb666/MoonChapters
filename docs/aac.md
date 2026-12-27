@@ -1,6 +1,6 @@
 # 参考文件与成片的 AAC 核验
 
-随本分支源码提供，Mooncakes 0.2.0 尚无此接口。适用于只有一条 AAC 音轨的有声书。给文件换过封面或章节后，比较两侧的编码音频、包边界和有效时间线。章节、封面和标题本来就可能变化，仍应另用 `compare_media` 和元数据工具核对。
+此接口自 0.3.0 起提供，候选版本可通过仓库源码试用。适用于只有一条 AAC 音轨的有声书。给文件换过封面或章节后，比较两侧的编码音频、包边界和有效时间线。章节、封面和标题本来就可能变化，仍应另用 `compare_media` 和元数据工具核对。
 
 ## 什么时候会自动核验
 
@@ -18,10 +18,12 @@
 ```sh
 moon update
 cd examples/media_batch
-moon run . --target native --release -- --verify-aac reference.m4b target.m4b
+moon run . --target native --release -- --verify-aac ../../web/sample/take-b.m4b ../../web/sample/damaged.m4b
 ```
 
-直接执行编译出的 `media_batch --verify-aac reference.m4b target.m4b` 会打印一行 JSON。此命令只读，没有生成副本的步骤。
+随附样片应返回 `equal` 和 131 个包。将 `take-b.m4b` 换成 `take-a.m4b` 可复测同长异音。
+
+直接执行编译出的 `media_batch --verify-aac ../../web/sample/take-b.m4b ../../web/sample/damaged.m4b` 会打印一行 JSON。此命令只读，没有生成副本的步骤。
 
 | status | 退出码 | 如何使用 |
 |---|---|---|
@@ -34,6 +36,26 @@ moon run . --target native --release -- --verify-aac reference.m4b target.m4b
 ## 接入
 
 纯 MoonBit 接口见 [AacVerifier](../aac_compare.mbt) 和 [Native 读取循环](../examples/media_batch/audio.mbt)。创建时传入参考与目标的字节数。重复调用 request，严格按 side、offset、length 从同一个不可变文件快照读取，随后 feed。没有下一次请求时取 finish。提前 finish 会返回证据不足。取消或 I/O 失败时调用 cancel 并丢弃实例，禁止在两次读取之间替换文件。Native 示例对两个已打开文件复查长度和修改时间，无法识别保留时间戳的等长改写或路径替换，请使用稳定副本。
+
+下面的函数适合用小型内存样片试跑。按[库接入说明](library.md#在-moonbit-中调用)导入 `cgynb666/moonchapters`。大文件请按上面的 Native 示例分段读盘，不要把整个文件装入内存。
+
+```moonbit
+fn check_recordings(
+  reference : Bytes,
+  target : Bytes,
+) -> @moonchapters.AacVerdict raise @moonchapters.Invalid {
+  let verifier = @moonchapters.AacVerifier::new(
+    reference.length().to_int64(),
+    target.length().to_int64(),
+  )
+  while verifier.request() is Some(r) {
+    let file = if r.side is Reference { reference } else { target }
+    let i = r.offset.to_int()
+    verifier.feed(r.side, r.offset, file[i:i+r.length].to_owned())
+  }
+  verifier.finish()
+}
+```
 
 JS 示例需要先在根目录执行 `moon build --target js --release`。下面的输入为两个浏览器 File。可以把模块和调用方打包到本地应用。
 
