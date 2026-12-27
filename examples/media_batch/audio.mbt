@@ -5,6 +5,11 @@ fn verify_audio(left : String, right : String) -> @mc.AacVerdict raise {
   defer a.close()
   let b = @fs.open(right, mode=ReadOnly)
   defer b.close()
+  verify_open_audio(a, b)
+}
+
+///|
+fn verify_open_audio(a : @fs.File, b : @fs.File) -> @mc.AacVerdict raise {
   let am = a.mtime()
   let bm = b.mtime()
   let an = a.size()

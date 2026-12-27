@@ -83,7 +83,7 @@ export async function rebuildCopy(file, plan, current, progress) {
   return copy
 }
 
-export function createRepair({$, add, clock, slots, active, open_repair, open_rebuild, open_toc, writing, directory, reading, inspect_file, feedRanges}) {
+export function createRepair({$, add, clock, slots, active, open_aac, open_repair, open_rebuild, open_toc, writing, directory, reading, inspect_file, feedRanges}) {
   const panel=$('#repair'), basis=$('#repair-basis'), preview=$('#repair-preview')
   const summary=$('#repair-summary')
   const status=$('#repair-status'), rows=$('#repair-rows'), apply=$('#repair-apply')
@@ -136,6 +136,20 @@ export function createRepair({$, add, clock, slots, active, open_repair, open_re
           (at,count,bytes)=>parts.push({at,count,bytes}),verify=>{if(current()) plan={verify,parts}})
         const result=await feedRanges(b.file,next,current)
         if (!current()) return
+        if (result.requires_aac) {
+          busy('长章节需要调整时钟，正在逐包核对两份 AAC 音频…')
+          const files=[a.file,b.file]
+          const feed=open_aac(a.file.size,b.file.size)
+          let q=JSON.parse(feed(-1,-1,new Uint8Array()))
+          while (!q.status) {
+            const bytes=await read(files[q.side],q.offset,q.offset+q.length)
+            if (!current()) return
+            q=JSON.parse(feed(q.side,q.offset,bytes))
+          }
+          if (q.status==='different') throw Error('两份 AAC 不一致'+(q.packet?'（第 '+q.packet+' 包）':'')+'，已停止长章重建。请核对原件。')
+          if (q.status!=='equal') throw Error('无法核验长章参考音频，已停止重建。'+q.reason)
+          add(summary,'p','rebuild-count','已核对 '+q.packets+' 个 AAC 包、轨音量和时间线。请另行确认章节内容。')
+        }
         plan.output_size=result.output_size
         const old=b.audit.quicktime, target=result.quicktime
         const time=value=>{
@@ -146,6 +160,7 @@ export function createRepair({$, add, clock, slots, active, open_repair, open_re
         }
         const display=e=>e ? time(e.start)+' 至 '+time(e.end)+' · '+e.title : '—'
         add(summary,'p','rebuild-count','成片 '+old.length+' 章 → 副本 '+target.length+' 章 · '+b.file.size.toLocaleString()+' → '+result.output_size.toLocaleString()+' 字节')
+        if (result.previous_hz!==result.chapter_hz) add(summary,'p','rebuild-count','仅调整章节时基，'+result.previous_hz+' Hz → '+result.chapter_hz+' Hz。QuickTime 边界精确保留。')
         if (result.new_track) add(summary,'p','rebuild-count','成片没有章节，将新增 QuickTime 章节轨。')
         if (result.chapter_regions>1) add(summary,'p','rebuild-count','章节分散在 '+result.chapter_regions+' 段。副本将清零前面的旧章节区，在最后一段集中写入。')
         if (result.extended_tail) add(summary,'p','rebuild-count','章节轨将延长到片尾，音视频时长不变。')

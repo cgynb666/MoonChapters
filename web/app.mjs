@@ -1,7 +1,7 @@
 import { setupSample } from './sample.mjs'
 import { createRepair, rebuildCopy } from './repair.mjs'
 import { createDiff } from './diff.mjs'
-import { check_json, export_json, open_audit_media, inspect_file, compare_files, open_repair, open_rebuild, open_toc } from './core.js'
+import { check_json, export_json, open_audit_media, inspect_file, compare_files, open_aac, open_repair, open_rebuild, open_toc } from './core.js'
 import { feedRanges, readMedia, clock, tailNote } from './media.mjs'
 const fixtures = /*fixtures*/null
 const $ = selector => document.querySelector(selector)
@@ -712,5 +712,5 @@ const resize = new ResizeObserver(entries => {
 })
 for (const el of [left,right]) resize.observe(el)
 setupSample({$,add,fixtures,readMedia,open_audit_media,feedRanges,inspect_file,open_toc,rebuildCopy,clock})
-const diff = createDiff({ createRepair, open_repair, open_rebuild, open_toc, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active:()=>mode==='diff' || mode==='write' })
+const diff = createDiff({ createRepair, open_aac, open_repair, open_rebuild, open_toc, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active:()=>mode==='diff' || mode==='write' })
 setMode('check')

@@ -62,3 +62,12 @@ pub fn compare_files(
 ) -> String {
   @moonchapters.compare_media(a, b).to_json().stringify()
 }
+
+///|
+#export_name("open_aac")
+pub fn open_aac(
+  reference : Double,
+  target : Double,
+) -> (Double, Double, Bytes) -> String {
+  @probe_js.open_aac(reference, target)
+}
