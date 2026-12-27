@@ -1,6 +1,6 @@
 # MoonChapters
 
-从原件借用章节时，如果两边都是单音轨且无视频，网页和 Native 重建示例会先[逐包核对 AAC 和播放时间线](docs/aac.md)。选错同样时长的录音或无法核验时，会停止生成副本。该接口尚未包含在 Mooncakes 0.2.0 中。
+从原件借用章节时，如果两边都是单音轨且无视频，网页和 Native 重建示例会先[逐包核对 AAC 和播放时间线](docs/aac.md)。选错同样时长的录音或无法核验时，会停止生成副本。从 0.2.0 升级时，请先阅读 [0.3.0 迁移说明](CHANGELOG.md)。
 
 用文字目录核对视频、播客和有声书的章节，找出漏章、错位和同名歧义。对支持的 MP4、M4B 和 M4A，可以把正确目录写进新副本，保留原文件，音视频不转码。
 
@@ -47,13 +47,13 @@
 
 ### 安装 MoonBit 库
 
-在自己的 MoonBit 模块根目录运行下面的命令。
+在自己的 MoonBit 模块根目录运行下列命令，安装 [MoonChapters 0.3.0](https://mooncakes.io/docs/cgynb666/moonchapters)。
 
 ```sh
-moon add cgynb666/moonchapters@0.2.0
+moon add cgynb666/moonchapters@0.3.0
 ```
 
-[Mooncakes 0.2.0](https://mooncakes.io/docs/cgynb666/moonchapters) 在 0.1.0 的目录、FFmetadata、CUE 和匹配功能上，新增媒体审计、双文件对照、目录草稿及章节修复与重建接口。库负责解析与制定写入计划，调用方负责文件读写和副本校验。参见[可运行的测试](docs/library.md#在-moonbit-中调用)与[公开接口](pkg.generated.mbti)。
+0.3.0 增加流式 AAC 核验与长章节时基处理。使用库借用原件章节时，须先检查 `plan.requires_aac()`，如果返回真，只有对同一对文件取得 `Equal` 后才可继续。调用方负责文件读写、核验和副本校验。参见[可运行的测试](docs/library.md#在-moonbit-中调用)与[公开接口](pkg.generated.mbti)。
 
 以下 CLI 和 Native 示例使用仓库内的脚本与样片，请在克隆仓库后运行。
 

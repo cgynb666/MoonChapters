@@ -113,7 +113,7 @@ MoonBit 调用方使用 `ChapterRebuildReader::for_toc(size)`，通过 `request`
 - 章节轨的 `tkhd` 与单段 `elst` 使用影片时基，`mdhd` 和 `stts` 使用章节时基。时长字段达到 4,294,967,295 时使用版本 1 的 64 位字段，已有版本 1 不降级。副本重新读取验证时间、标题和章节时基。
 - 高时基文件的 Nero 章节建议交叉读取。同一份 4,410,000 Hz 合成副本的第二章存储值为 10,133,333 个 100 纳秒刻度。实测 Mutagen 1.48.1 读出 1.0133333 秒，1.47.0 的读取逻辑额外依赖影片时基，显示约 0.00023 秒。此处保留影片时钟，不为适配旧读取器改写真实时间。
 - 从参考文件重建时，两侧启用的音视频轨各只有一条音轨，或需要降低时基、写入 64 位章节时长时，网页及 Native 示例均要求先通过 [AAC 核验](aac.md)。音频不同或无法核实就停止。核验通过仍需人工确认标题含义。文字目录写入没有这一要求。
-- 从库调用时，`ChapterRebuildReader::plan` 只持有参考章节数据。宿主须检查 `plan.requires_aac()`，为真时在应用任何编辑前用 `AacVerifier` 对同一对稳定输入取得 `Equal`。预览 JSON 包含 `requires_aac`、`previous_hz` 和 `chapter_hz`。首次创建章节轨时以影片时基作为初始值。以上新增接口需使用本分支源码。
+- 从库调用时，`ChapterRebuildReader::plan` 只持有参考章节数据。宿主须检查 `plan.requires_aac()`，为真时在应用任何编辑前用 `AacVerifier` 对同一对稳定输入取得 `Equal`。预览 JSON 包含 `requires_aac`、`previous_hz` 和 `chapter_hz`。首次创建章节轨时以影片时基作为初始值。以上新增接口需使用 0.3.0 或包含这些改动的仓库源码。
 - 在仓库根目录构建网页后运行 `python -B web/verify_long.py`。测试用六秒高时基合成样本复现宽字段和步长边界，另加 `--native` 可在构建独立 Native 示例后交叉验证。
 
 **写入时哪些字节会变？**

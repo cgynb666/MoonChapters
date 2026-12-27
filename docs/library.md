@@ -6,7 +6,7 @@
 
 0.2.0 新增的 `render_toc(entries, nearest)` 可从解析后的章节生成整秒目录。传入 `false` 向下取整，传入 `true` 四舍五入。无章节、空标题、标题含换行或取整后起点未递增时抛出 `Invalid`。
 
-在自己的 MoonBit 模块根目录运行 `moon add cgynb666/moonchapters@0.2.0`。下面的独立测试在 `moon.pkg` 中只为测试引入核心库。在正式代码中使用时，去掉 `for "test"` 限定。
+在自己的 MoonBit 模块根目录运行 `moon add cgynb666/moonchapters@0.3.0`。仓库内的 Native 示例通过 `moon.work` 引用本地核心库。下面的独立测试在 `moon.pkg` 中只为测试引入核心库。在正式代码中使用时，去掉 `for "test"` 限定。
 
 ```moonbit
 import {
@@ -30,9 +30,13 @@ test "course outline" {
 
 `align` 左侧需要整秒目录，第三个参数控制就近舍入。解析、核对与导出发生输入错误时抛出 `Invalid`。`parse_cue` 返回文件内帧位置，`cue_timeline` 接受各文件时长组成的数组。传入 `[Some(76N), None]` 时第二段起点已知，末章终点未知。传入 `[None, Some(149N)]` 时第二段的全局起点也未知。`cue_chapters` 只在边界完整时返回可导出的章节。参见 [时间轴测试](../timeline_test.mbt)。
 
+## 参考文件核验
+
+0.3.0 增加 [AAC 核验接口和示例](aac.md#接入)。外部原件用于修复或重建时，先检查 `plan.requires_aac()`。返回真时必须对同一对输入取得 `Equal`，再展示预览或写入文件。返回假也不代表音画一致。详见[版本迁移说明](../CHANGELOG.md)。
+
 ## 实验性 MP4/M4B 只读接口
 
-Mooncakes 0.2.0 提供这些核心接口。网页和 Native 示例可读取媒体，`chapters.mjs` 仅处理文本。要在源码目录复测，先执行 `moon build --target js --release`，再运行 `python verify_mp4.py`。测试需要带 libx264 的 FFmpeg 和 ffprobe，会在临时目录生成样例。也可运行 `node probe_js/read.mjs "成片.m4b"` 查看本地文件的测试输出。这个测试工具会打印章节标题，请勿公开私人素材的输出。
+下列只读接口自 0.2.0 起提供。网页和 Native 示例可读取媒体，`chapters.mjs` 仅处理文本。要在源码目录复测，先执行 `moon build --target js --release`，再运行 `python verify_mp4.py`。测试需要带 libx264 的 FFmpeg 和 ffprobe，会在临时目录生成样例。也可运行 `node probe_js/read.mjs "成片.m4b"` 查看本地文件的测试输出。这个测试工具会打印章节标题，请勿公开私人素材的输出。
 
 宿主为每个文件创建一个 `Mp4Probe::new(size)`，循环调用 `request()`。若返回区间，精确读取从 `offset` 开始的 `length` 个字节并调用 `feed(offset, bytes)`。返回空时调用 `finish()`。换文件时丢弃旧实例。短读、越界、无法映射的章节编辑和不支持的封装会抛出 `Invalid::Input`。核心不打开文件、不联网，读取整个受限的 moov 和定位到的章节样本，跳过其余媒体负载。
 
