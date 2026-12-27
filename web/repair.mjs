@@ -83,6 +83,26 @@ export async function rebuildCopy(file, plan, current, progress) {
   return copy
 }
 
+// Both the editor and the offline exercise use the same MoonBit range protocol.
+export async function checkAudio(a,b,open_aac,current) {
+  const files=[a,b]
+  const feed=open_aac(a.size,b.size)
+  let q=JSON.parse(feed(-1,-1,new Uint8Array()))
+  while (!q.status) {
+    const bytes=await read(files[q.side],q.offset,q.offset+q.length)
+    if (!current()) return
+    q=JSON.parse(feed(q.side,q.offset,bytes))
+  }
+  return q
+}
+
+export function audioDifference(q, hint='请检查原件是否选错或重新编码过。') {
+  const reasons={volume:'轨音量',configuration:'解码配置或声道字段',presentation:'播放时间线',
+    count:'包数',duration:'包时长',size:'包大小',payload:'包内容'}
+  const at=q.packet?'第 '+q.packet+' 包，':''
+  return '两份 AAC 不一致（'+at+(reasons[q.reason]||'编码音频')+'不同）。'+hint
+}
+
 export function createRepair({$, add, clock, slots, active, open_aac, open_repair, open_rebuild, open_toc, writing, directory, reading, inspect_file, feedRanges}) {
   const panel=$('#repair'), basis=$('#repair-basis'), preview=$('#repair-preview')
   const summary=$('#repair-summary')
@@ -127,20 +147,9 @@ export function createRepair({$, add, clock, slots, active, open_aac, open_repai
     }
     if (result.requires_aac!==true) throw Error('无法确认参考文件核验要求，请重新选择。')
     busy('正在逐包核对两份 AAC 音频…')
-    const files=[a.file,b.file]
-    const feed=open_aac(a.file.size,b.file.size)
-    let q=JSON.parse(feed(-1,-1,new Uint8Array()))
-    while (!q.status) {
-      const bytes=await read(files[q.side],q.offset,q.offset+q.length)
-      if (!current()) return
-      q=JSON.parse(feed(q.side,q.offset,bytes))
-    }
-    if (q.status==='different') {
-      const reasons={volume:'轨音量',configuration:'解码配置或声道字段',presentation:'播放时间线',
-        count:'包数',duration:'包时长',size:'包大小',payload:'包内容'}
-      const at=q.packet?'第 '+q.packet+' 包，':''
-      throw Error('两份 AAC 不一致（'+at+(reasons[q.reason]||'编码音频')+'不同），已停止。请检查原件是否选错或重新编码过。')
-    }
+    const q=await checkAudio(a.file,b.file,open_aac,current)
+    if (!current()) return
+    if (q.status==='different') throw Error(audioDifference(q))
     if (q.status!=='equal') throw Error('无法核验参考音频，已停止。'+q.reason)
     add(summary,'p','rebuild-count','已核对 '+q.packets+' 个 AAC 包、轨音量和时间线。请另行确认章节内容。')
   }

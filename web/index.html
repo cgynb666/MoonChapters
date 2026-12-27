@@ -34,7 +34,7 @@
 <main class="wrap">
   <section class="intro">
     <div>
-      <div class="intro-title"><h1>音视频章节核对</h1><button id="try-sample" aria-haspopup="dialog"><i data-i="play"></i>一键体验修复</button></div>
+      <div class="intro-title"><h1>音视频章节核对</h1><div class="walkthroughs"><button id="try-listen" aria-haspopup="dialog"><i data-i="shield"></i>音频验源演练</button><button id="try-sample" aria-haspopup="dialog"><i data-i="play"></i>月相修复体验</button></div></div>
       <p id="description">对照文本目录与成片或章节表，找出漏章、时间偏移和同名歧义。</p>
     </div>
     <svg id="wave" viewBox="0 0 500 140" aria-hidden="true"></svg>
@@ -256,6 +256,41 @@
   <div class="tour-foot">
     <div role="status"><strong id="tour-status"></strong><p id="tour-proof"></p></div>
     <a class="primary" id="tour-copy" hidden download="月相手记-已修复.mp4"><i data-i="download"></i>下载修复副本</a>
+  </div>
+</dialog>
+<dialog id="listen" aria-labelledby="listen-title">
+  <div class="tour-head">
+    <div>
+      <h2 id="listen-title">哪份原件能救回章节？</h2>
+      <p>两份原件时长相同。选一份逐包核对，音频一致才会重建副本。</p>
+    </div>
+    <button id="listen-close" aria-label="关闭音频演练" autofocus><i data-i="x"></i></button>
+  </div>
+  <div class="listen-body">
+    <div class="listen-file">
+      <i data-i="book"></i>
+      <div><strong>待修有声书</strong><small id="listen-meta"></small></div>
+      <a download="待修有声书.m4b" aria-label="下载待修有声书" hidden><i data-i="download"></i>下载</a>
+    </div>
+    <div class="listen-picks">
+      <div>
+        <button id="listen-a" aria-pressed="false" disabled><strong>核验原件 A</strong><small></small></button>
+        <a download="原件A.m4b" aria-label="下载原件 A" hidden><i data-i="download"></i></a>
+      </div>
+      <div>
+        <button id="listen-b" aria-pressed="false" disabled><strong>核验原件 B</strong><small></small></button>
+        <a download="原件B.m4b" aria-label="下载原件 B" hidden><i data-i="download"></i></a>
+      </div>
+    </div>
+    <div class="listen-verdict" role="status" aria-atomic="true">
+      <strong id="listen-status"></strong>
+      <p id="listen-detail"></p>
+    </div>
+    <ol id="listen-chapters" aria-label="副本章节"></ol>
+  </div>
+  <div class="tour-foot">
+    <p>6 秒合成测试音 · 放大时间刻度模拟长章丢失<br>仅在本机处理，下载的文件可自行复核。</p>
+    <a id="listen-save" class="primary" download="已恢复章节.m4b" hidden><i data-i="download"></i>下载修复副本</a>
   </div>
 </dialog>
 <script type="module">/*module*/</script>
