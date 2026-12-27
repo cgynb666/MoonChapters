@@ -47,6 +47,9 @@ with tempfile.TemporaryDirectory() as tmp:
     changed, = compare(1,root/film,fixed)
     for table in ('quicktime','nero'):
         assert changed['report']['processed'][table]==check['planned'][table]
+    unchecked, = compare(0,'--preview-rebuild',fixed,root/film)
+    assert unchecked['reference_audio']['status']=='not_checked'
+    assert result['reference_audio'] is None
     print('README Native sample preview, write and both chapter tables verified.')
 
     a, b = movie('例题'), movie('习题')

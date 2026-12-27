@@ -202,6 +202,10 @@ def exercise(page,root,url):
         expect(summary).to_contain_text(f'副本 {count} 章')
         if b in ('front.m4b','back.m4b'):
             expect(summary).to_contain_text('分散在 3 段')
+        if a.endswith('.mp4') or b.endswith('.mp4'):
+            expect(summary).to_contain_text('未核验音画')
+        else:
+            expect(summary).to_contain_text('个 AAC 包')
         if b=='short.m4b':
             expect(summary).to_contain_text('延长到片尾')
         if b=='nero.mp4':
