@@ -151,6 +151,8 @@ test "AAC: reject overlap, truncation, encryption, duplicate tracks and malforme
       aac_fixture(shift=1000),
       aac_fixture(duplicate=true),
       aac_fixture(config=b"\x12"),
+      aac_fixture(config=b"\x12\x00"),
+      aac_fixture(config=b"\x17\x88"),
       aac_fixture(extra=mp_box(b"senc", [])),
       aac_fixture(extra=mp_box(b"ctts", [])),
     ] {

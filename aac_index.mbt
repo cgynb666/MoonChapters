@@ -74,6 +74,16 @@ fn aac_config(desc : BytesView) -> BytesView raise Invalid {
   guard rest.is_empty() && asc.length() >= 2 && asc[0].to_int() / 8 == 2 else {
     raise Input("仅核验含明确 AAC-LC 配置的音轨")
   }
+  // Explicit frequencies, PCE channel layouts and extended GASpecificConfig
+  // need more parsing than the two-byte LC header. Do not infer defaults.
+  let frequency = asc[0].to_int() % 8 * 2 + asc[1].to_int() / 128
+  let channels = asc[1].to_int() / 8 % 16
+  guard frequency <= 12 &&
+    channels >= 1 &&
+    channels <= 7 &&
+    asc[1].to_int() % 8 == 0 else {
+    raise Input("未支持的 AAC 采样率、声道或帧配置")
+  }
   asc
 }
 
