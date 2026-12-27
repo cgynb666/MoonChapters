@@ -160,7 +160,7 @@ export function createRepair({$, add, clock, slots, active, open_aac, open_repai
         }
         const display=e=>e ? time(e.start)+' 至 '+time(e.end)+' · '+e.title : '—'
         add(summary,'p','rebuild-count','成片 '+old.length+' 章 → 副本 '+target.length+' 章 · '+b.file.size.toLocaleString()+' → '+result.output_size.toLocaleString()+' 字节')
-        if (result.previous_hz!==result.chapter_hz) add(summary,'p','rebuild-count','仅调整章节时基，'+result.previous_hz+' Hz → '+result.chapter_hz+' Hz。QuickTime 边界精确保留。')
+        if (result.previous_hz!==result.chapter_hz) add(summary,'p','rebuild-count','仅调整章节时基，'+result.previous_hz+' Hz → '+result.chapter_hz+' Hz。QuickTime 边界精确保留。再次重封装可能丢章，请复核输出文件。')
         if (result.new_track) add(summary,'p','rebuild-count','成片没有章节，将新增 QuickTime 章节轨。')
         if (result.chapter_regions>1) add(summary,'p','rebuild-count','章节分散在 '+result.chapter_regions+' 段。副本将清零前面的旧章节区，在最后一段集中写入。')
         if (result.extended_tail) add(summary,'p','rebuild-count','章节轨将延长到片尾，音视频时长不变。')

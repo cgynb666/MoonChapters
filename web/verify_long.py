@@ -173,7 +173,8 @@ if __name__ == '__main__':
     binary = None
     if args.native:
         folder = ROOT/'examples/media_batch/_build/native/release/build'
-        binary = next(p for p in folder.rglob('media_batch') if p.is_file())
+        binary, = (p for p in folder.rglob('*') if p.name in ('media_batch','media_batch.exe')
+                   and p.is_file())
     html = (args.bundle/'preview.html' if args.bundle else ROOT/'_build/site/index.html').resolve()
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.chromium.launch(channel='chrome',headless=True)
