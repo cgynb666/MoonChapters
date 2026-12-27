@@ -55,7 +55,7 @@ fn repair_track(
   let dref = mp_boxes(minf.need("dinf")).need("dref")
   guard mp_num(dref, 4, 4) == 1L &&
     mp_num(mp_boxes(dref[8:]).need("url "), 0, 4) == 1L else {
-    raise Input("修复仅支持内嵌媒体数据")
+    raise Input("仅支持内嵌媒体数据")
   }
   let st = mp_boxes(minf.need("stbl"))
   let desc = st.need("stsd")

@@ -32,6 +32,22 @@ fn audit_file(file : @fs.File) -> @mc.Mp4Audit raise {
 ///|
 fn main {
   let args = @env.args()
+  if args.length() > 1 && args[1] == "--verify-aac" {
+    let result : @mc.AacVerdict = if args.length() == 4 {
+      verify_audio(args[2], args[3]) catch {
+        @mc.Invalid::Input(msg) => Unverifiable(msg)
+        _ => Unverifiable("无法读取音频文件")
+      }
+    } else {
+      Unverifiable("请提供原件与成片路径")
+    }
+    println(result.to_json().stringify())
+    match result {
+      Equal(_) => return
+      Different(_, _, _) => @env.exit(1)
+      Unverifiable(_) => @env.exit(2)
+    }
+  }
   if args.length() > 1 &&
     (
       args[1] == "--preview-rebuild" ||

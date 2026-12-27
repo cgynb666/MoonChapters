@@ -45,6 +45,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/browser-tests"
           source "$RUNNER_TEMP/browser-tests/bin/activate"
           python -m pip install playwright==1.61.0 mutagen==1.47.0
+          python -B verify_aac.py --native --large
           python web/verify.py
           # Runs verify_mp4 first and reuses its temporary movies for drag and drop.
           python -B web/verify_media.py
@@ -52,6 +53,18 @@ jobs:
           python -B web/verify_rebuild.py
           python -B web/verify_write.py
           python -B web/verify_sample.py
+      - name: Optional AAC benchmark on a pinned public LibriVox recording
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[aac-public-sample]')
+        run: |
+          source "$RUNNER_TEMP/browser-tests/bin/activate"
+          file="$RUNNER_TEMP/constitution.m4b"
+          if curl -fsSL --retry 1 --max-time 60 --max-filesize 27105003 --proto '=https' \
+            https://archive.org/download/usconstitution_1610_librivox/usconstitution_1610_librivox.m4b -o "$file"; then
+            echo "11c9e27a3f49bdbebbcf92282db91315e1b2db2b53f19be4fe7751deb82db9dc  $file" | sha256sum --check
+            python -B verify_aac.py --native --pair "$file" "$file"
+          else
+            echo "::warning::Public recording unavailable. External benchmark skipped."
+          fi
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'cgynb666/MoonChapters'
         with:

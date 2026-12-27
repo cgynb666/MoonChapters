@@ -39,6 +39,44 @@ pub(all) suberror Invalid {
 }
 
 // Types and methods
+pub(all) enum AacDiffKind {
+  Configuration
+  Presentation
+  Volume
+  Count
+  Duration
+  Size
+  Payload
+}
+pub fn AacDiffKind::code(Self) -> String
+
+pub struct AacRequest {
+  side : AacSide
+  offset : Int64
+  length : Int32
+}
+
+pub(all) enum AacSide {
+  Reference
+  Target
+}
+
+pub(all) enum AacVerdict {
+  Equal(Int32)
+  Different(AacDiffKind, Int32?, Time?)
+  Unverifiable(String)
+}
+pub fn AacVerdict::to_json(Self) -> @json.Json
+
+pub struct AacVerifier {
+  // private fields
+}
+pub fn AacVerifier::cancel(Self) -> Unit
+pub fn AacVerifier::feed(Self, AacSide, Int64, Bytes) -> Unit
+pub fn AacVerifier::finish(Self) -> AacVerdict
+pub fn AacVerifier::new(Int64, Int64) -> Self raise Invalid
+pub fn AacVerifier::request(Self) -> AacRequest?
+
 #derive(@json.ToJson)
 pub struct Candidate {
   title : String

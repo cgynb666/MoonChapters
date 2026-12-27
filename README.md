@@ -1,5 +1,7 @@
 # MoonChapters
 
+仓库新增[单音轨 AAC 核验示例](docs/aac.md)，可在借用章节前检查两份文件的编码音频和播放时间线。仅随源码提供，未包含在 Mooncakes 0.2.0 或现有网页中。
+
 用文字目录核对视频、播客和有声书的章节，找出漏章、错位和同名歧义。对支持的 MP4、M4B 和 M4A，可以把正确目录写进新副本，保留原文件，音视频不转码。
 
 **[打开在线演示](https://cgynb666.github.io/MoonChapters/)**　·　[浏览器操作指南](docs/media.md)　·　[文本 CLI](docs/cli.md)　·　[MoonBit API 与 Native 示例](docs/library.md)　·　[测试记录](https://github.com/cgynb666/MoonChapters/actions/workflows/test.yml)
