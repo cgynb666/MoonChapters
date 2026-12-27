@@ -1,0 +1,67 @@
+name: Verify public Mooncakes install
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dependency: [cgynb666/moonchapters@0.3.0, cgynb666/moonchapters]
+    steps:
+      # Deliberately no checkout or dependency cache. Only the published module is available.
+      - name: Install MoonBit
+        run: |
+          curl -fsSL --retry 3 https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Install into a fresh module and test all three targets
+        env:
+          DEPENDENCY: ${{ matrix.dependency }}
+          MOON_REGISTRY_API: '1'
+        run: |
+          cd "$(mktemp -d)"
+          moon version
+          printf 'name = "review/consumer"\nversion = "0.1.0"\n' > moon.mod
+          touch moon.pkg
+          moon add "$DEPENDENCY"
+          grep -F 'cgynb666/moonchapters@0.3.0' moon.mod
+          moon check
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          roots = [p.parent for d in [Path.cwd(), Path.home()/'.moon']
+                   for p in d.rglob('moon.mod') if (p.parent/'docs/aac.md').exists()
+                   and 'name = "cgynb666/moonchapters"' in p.read_text()]
+          lib = roots[0]
+          assert 'version = "0.3.0"' in (lib/'moon.mod').read_text()
+          def blocks(doc):
+              return re.findall(r'`{3}moonbit\n(.*?)\n`{3}', (lib/'docs'/doc).read_text(), re.S)
+
+          pkg, course = blocks('library.md')
+          aac, = blocks('aac.md')
+          def sample(name):
+              raw = (lib/'web/sample'/(name+'.m4b')).read_bytes()
+              return ' +\n    '.join('b"'+''.join('\\x%02x'%v for v in raw[i:i+4096])+'"' for i in range(0,len(raw),4096))
+
+          test = '''test "AAC references from the installed package" {
+            let target = TARGET_BYTES
+            let wrong = WRONG_BYTES
+            let right = RIGHT_BYTES
+            guard check_recordings(wrong, target) is Different(_, Some(1), _) else {
+              fail("wrong reference accepted")
+            }
+            guard check_recordings(right, target) is Equal(131) else {
+              fail("correct reference rejected")
+            }
+          }'''
+          test = test.replace('TARGET_BYTES', sample('damaged')).replace('WRONG_BYTES', sample('take-a')).replace('RIGHT_BYTES', sample('take-b'))
+          Path('moon.pkg').write_text(pkg+'\n')
+          Path('consumer_test.mbt').write_text(course+'\n\n'+aac+'\n\n'+test+'\n')
+          PY
+          moon test --target js
+          moon test --target wasm-gc
+          moon test --target native
