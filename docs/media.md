@@ -63,7 +63,11 @@ MoonBit 调用方使用 `ChapterRebuildReader::for_toc(size)`，通过 `request`
 
 #### 在 MoonBit 中复用
 
-[Mp4RepairReader](../repair.mbt) 的 `new(size)`、`request()`、`feed(offset, bytes)` 与只读探针采用相同的文件读取约定。使用同一份不可变输入，读取完成后调用 `plan(Original(audit))`、`plan(UseQuickTime)` 或 `plan(UseNero)`。保存选用的依据并向用户展示 `plan.patches()`。每条记录的 `offset` 为从 0 开始的绝对位置，`length()` 为字节数，章号从 1 开始。
+[Mp4RepairReader](../repair.mbt) 的 `new(size)`、`request()`、`feed(offset, bytes)` 与只读探针采用相同的文件读取约定。使用同一份不可变输入，读取完成后调用 `plan(Original(audit))`、`plan(UseQuickTime)` 或 `plan(UseNero)`。
+
+**展示预览或写入副本前，先检查 `plan.requires_aac()`。** 若返回真，宿主须用生成计划时的同一份原件和成片运行 [`AacVerifier`](aac.md)，仅在取得 `Equal` 后继续。遇到 `Different`、`Unverifiable`、读取失败或输入变化时，丢弃计划并停止。可参考 [Native 示例中的 `verify_open_audio`](../examples/media_batch/audio.mbt)。若按原件恢复时返回假，请提示用户音画未经核验，需人工确认剪辑版本。单文件双表同步无需外部原件。
+
+保存选用的依据并向用户展示 `plan.patches()`。每条记录的 `offset` 为从 0 开始的绝对位置，`length()` 为字节数，章号从 1 开始。
 
 确认后按偏移顺序将间隙和末尾原样复制，对每条记录调用 `patch.replacement(old_bytes)` 检查原值并取得替换字节。写入新文件，独立比对全部字节，再对新文件执行 `plan.verify(copy_audit)`。该方法只校验章节，宿主需自行负责输入不变、文件复制及其他字节的验证。[网页实现](../web/repair.mjs) 展示了完整流程。
 
@@ -103,7 +107,7 @@ MoonBit 调用方使用 `ChapterRebuildReader::for_toc(size)`，通过 `request`
 
 **在 MoonBit 里调用**
 
-用 `ChapterRebuildReader::new` 和 `request` / `feed` 分段读取成片，调用 `plan(原件审计结果)`。用 `preview_json()` 查看完整输出表、旧章节区段数 `chapter_regions` 与是否会延长章节轨 `extended_tail`。按 `edits()` 的输入坐标依序替换全部区间，区间数量可变，其余字节原样复制。调用方负责独立创建新文件、核对字节和长度，再将副本审计结果传给 `verify`。仅调用 `verify` 不会检查音视频数据区。
+用 `ChapterRebuildReader::new` 和 `request` / `feed` 分段读取成片，调用 `plan(原件审计结果)`。先检查 `plan.requires_aac()`，若返回真，须对同一对输入完成 [AAC 核验](aac.md) 并取得 `Equal` 后才能继续。用 `preview_json()` 查看完整输出表、旧章节区段数 `chapter_regions` 与是否会延长章节轨 `extended_tail`。按 `edits()` 的输入坐标依序替换全部区间，区间数量可变，其余字节原样复制。调用方负责独立创建新文件、核对字节和长度，再将副本审计结果传给 `verify`。仅调用 `verify` 不会检查音视频数据区。
 
 浏览器校验会依次核对成片和副本，读取总量约为文件大小的两倍。超过 1 GiB 时建议使用原生命令行 `media_batch --rebuild`，避免长时间占用浏览器。1 GiB 是使用建议，网页不会据此拒绝重建。原生程序也会完整校验。
 
