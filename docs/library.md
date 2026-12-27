@@ -6,7 +6,7 @@
 
 0.2.0 新增的 `render_toc(entries, nearest)` 可从解析后的章节生成整秒目录。传入 `false` 向下取整，传入 `true` 四舍五入。无章节、空标题、标题含换行或取整后起点未递增时抛出 `Invalid`。
 
-0.3.0 发布后，在自己的 MoonBit 模块根目录运行 `moon add cgynb666/moonchapters@0.3.0`。候选版本可通过下方 Native 示例的 `moon.work` 在本地试用。下面的独立测试在 `moon.pkg` 中只为测试引入核心库。在正式代码中使用时，去掉 `for "test"` 限定。
+在自己的 MoonBit 模块根目录运行 `moon add cgynb666/moonchapters@0.3.0`。仓库内的 Native 示例通过 `moon.work` 引用本地核心库。下面的独立测试在 `moon.pkg` 中只为测试引入核心库。在正式代码中使用时，去掉 `for "test"` 限定。
 
 ```moonbit
 import {

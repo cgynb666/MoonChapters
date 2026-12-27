@@ -47,7 +47,7 @@
 
 ### 安装 MoonBit 库
 
-本分支准备的是 **0.3.0 候选版**。在 [Mooncakes](https://mooncakes.io/docs/cgynb666/moonchapters) 确认该版本可用后，再到自己的 MoonBit 模块根目录执行下列命令。发布前可用仓库内的 Native 示例验证本地版本。
+在自己的 MoonBit 模块根目录运行下列命令，安装 [MoonChapters 0.3.0](https://mooncakes.io/docs/cgynb666/moonchapters)。
 
 ```sh
 moon add cgynb666/moonchapters@0.3.0

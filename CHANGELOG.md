@@ -1,8 +1,8 @@
 # MoonChapters 版本变更
 
-## 0.3.0（候选）
+## 0.3.0
 
-在 [Mooncakes](https://mooncakes.io/docs/cgynb666/moonchapters) 出现 0.3.0 之前，可在本仓库通过 `moon.work` 验证候选版本。不要用 0.2.0 的包运行新增接口。
+[Mooncakes](https://mooncakes.io/docs/cgynb666/moonchapters) · [安装与复用](docs/library.md) · [音频验源演练](docs/media.md#音频验源演练)
 
 ### 从 0.2.0 迁移
 
