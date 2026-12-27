@@ -118,7 +118,12 @@ test "chapter runs use physical order and never merge across AV bytes" {
 
 ///|
 test "chapter end fields keep their own clocks, widths and suffixes" {
-  let c : ChapterClock = { movie_ticks: 3000L, track_ticks: 144000L, }
+  let c : ChapterClock = {
+    movie_ticks: 3000L,
+    track_ticks: 144000L,
+    hz: 48000L,
+    extend_tail: true,
+  }
   let wide = mp_join([
     mp_be(16777216),
     Bytes::make(24, 0),
@@ -136,13 +141,10 @@ test "chapter end fields keep their own clocks, widths and suffixes" {
   let edit = mp_join([mp_be(0), mp_be(1), mp_be(2), mp_be(0), mp_be(65536)])
   let e = retime_chapter("elst", edit[:], c)
   assert_true(mp_num(e[:], 8, 4) == 3000L && mp_num(e[:], 16, 4) == 65536L)
-  let overflow = try {
-    ignore(retime_chapter("mdhd", short[:], { ..c, track_ticks: 4294967295L, }))
-    false
-  } catch {
-    Input(_) => true
-  }
-  assert_true(overflow)
+  let big = retime_chapter("mdhd", short[:], { ..c, track_ticks: 4294967295L, })
+  assert_true(
+    mp_width(big[:]) == 8 && mp_clock(big[:]) == (48000L, 4294967295L),
+  )
 }
 
 ///|
@@ -167,4 +169,100 @@ test "accept only known local media headers and simple movie tags" {
     }
     assert_true(bad)
   }
+}
+
+///|
+test "long chapters: signed step boundary and irreducible clocks" {
+  let hz = 4410000N
+  fn choose(ticks : BigInt) -> BigInt raise Invalid {
+    let end = ratio(ticks, 4410000N)
+    chapter_unit(toc_for_duration("00:00 Intro", end), ratio(1N, 4410000N)).d
+  }
+  assert_eq(choose(2147483646N), hz)
+  // INT_MAX is prime. This endpoint cannot be represented on any divisor.
+  let bad = try {
+    ignore(choose(2147483647N))
+    false
+  } catch {
+    Input(_) => true
+  }
+  assert_true(bad)
+  let reduced = choose(2147483648N)
+  assert_true(reduced < hz && 2147483648N * reduced % hz == 0N)
+  assert_eq(choose(600N * hz), 22050N)
+  assert_eq(choose(974N * hz), 22050N)
+}
+
+///|
+test "long chapters: v0 to v1 preserves unsigned dates, flags, track id and edit rate" {
+  let c : ChapterClock = {
+    movie_ticks: 5733000000L,
+    track_ticks: 28665000L,
+    hz: 22050L,
+    extend_tail: true,
+  }
+  let tk = mp_join([
+    words([2L, 4294967295L, 3012345678L, 93L, 0L, 15L]),
+    b"rest",
+  ])
+  let a = retime_chapter("tkhd", tk[:], c)
+  assert_true(
+    mp_num(a[:], 0, 4) == 16777218L &&
+    mp_num(a[:], 4, 8) == 4294967295L &&
+    mp_num(a[:], 12, 8) == 3012345678L &&
+    mp_num(a[:], 20, 4) == 93L &&
+    mp_num(a[:], 28, 8) == 5733000000L &&
+    a[36:].equal_to_bytes(b"rest"),
+  )
+  let e = retime_chapter("elst", words([0L, 1L, 15L, 0L, 65536L])[:], c)
+  assert_true(
+    e.length() == 28 &&
+    mp_num(e[:], 8, 8) == 5733000000L &&
+    mp_num(e[:], 16, 8) == 0L &&
+    mp_num(e[:], 24, 4) == 65536L,
+  )
+  assert_eq(retime_chapter("elst", e[:], c), e)
+  let md = retime_chapter(
+    "mdhd",
+    words([0L, 12L, 13L, 4410000L, 15L, 99L])[:],
+    c,
+  )
+  assert_true(
+    mp_width(md[:]) == 4 &&
+    mp_clock(md[:]) == (22050L, 28665000L) &&
+    mp_num(md[:], 20, 4) == 99L,
+  )
+  for
+    b in [
+      words([0L, 1L, 15L, 1L, 65536L]),
+      words([0L, 1L, 15L, 0L, 0L]),
+      words([0L, 2L]),
+      b"",
+    ] {
+    let refused = try {
+      ignore(retime_chapter("elst", b[:], c))
+      false
+    } catch {
+      Input(_) => true
+    }
+    assert_true(refused)
+  }
+}
+
+///|
+test "a new track keeps the movie duration even when the text clock is reduced" {
+  let p = ratio(1300N, 1N)
+  let data = build_chapter_tables(
+    toc_for_duration("00:00 Intro", p),
+    p,
+    mp_time(1L, 4410000L),
+    false,
+  )
+  let fresh : NewTextTrack = { id: 3L, scale: 4410000L, ticks: 5733000000L, }
+  let raw = fresh.encode(data, 100L)
+  let track = mp_track(mp_boxes(raw[:]).need("trak"))
+  assert_true(
+    track.hz == 22050L && track.shown == 5733000000L && track.raw == 28665000L,
+  )
+  assert_true(track.duration(4410000L, true) is Some({ n: 1300N, d: 1N, }))
 }

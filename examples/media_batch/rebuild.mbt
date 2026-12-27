@@ -6,7 +6,20 @@ fn rebuild(
   output : String?,
   toc~ : Bool,
 ) -> Json raise {
-  let a = if toc { None } else { Some(read(original)) }
+  let ref_file = if toc {
+    None
+  } else {
+    Some(@fs.open(original, mode=ReadOnly))
+  }
+  defer (fn() { if ref_file is Some(f) { f.close() } })()
+  let ref_state = match ref_file {
+    None => None
+    Some(f) => Some((f.size(), f.mtime()))
+  }
+  let a = match ref_file {
+    None => None
+    Some(f) => Some(audit_file(f))
+  }
   let text = if toc {
     let file = @fs.open(original, mode=ReadOnly)
     defer file.close()
@@ -24,6 +37,7 @@ fn rebuild(
   let src = @fs.open(target, mode=ReadOnly)
   defer src.close()
   let stamp = src.mtime()
+  let size = src.size()
   let reader = if toc {
     @mc.ChapterRebuildReader::for_toc(src.size())
   } else {
@@ -35,6 +49,30 @@ fn rebuild(
   let plan = match a {
     Some(reference) => reader.plan(reference)
     None => reader.plan_toc(text)
+  }
+  if plan.requires_aac() {
+    guard ref_file is Some(f) && ref_state is Some((n, before)) else {
+      raise @mc.Invalid::Input("缺少长章重建参考文件")
+    }
+    match verify_open_audio(f, src) {
+      Equal(_) => ()
+      Different(kind, _, _) =>
+        raise @mc.Invalid::Input(
+          "两份 AAC 不一致，已停止长章重建：" + kind.code(),
+        )
+      Unverifiable(msg) =>
+        raise @mc.Invalid::Input("无法核验长章参考音频：" + msg)
+    }
+    let now = f.mtime()
+    let target_now = src.mtime()
+    guard n == f.size() &&
+      before.sec() == now.sec() &&
+      before.nsec() == now.nsec() &&
+      size == src.size() &&
+      target_now.sec() == stamp.sec() &&
+      target_now.nsec() == stamp.nsec() else {
+      raise @mc.Invalid::Input("读取期间文件已变化，停止重建")
+    }
   }
   guard output is Some(path) else {
     // Use the same input order as batch comparison. Only planned describes the copy.

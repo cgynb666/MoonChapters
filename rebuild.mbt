@@ -15,6 +15,9 @@ pub struct ChapterRebuild {
   priv target : Array[Entry]
   priv nero : Array[Entry]?
   priv regions : Int32
+  priv check_reference : Bool
+  priv old_hz : Int64
+  priv hz : Int64
   priv extended : Bool
   priv duration : Time
 }
@@ -30,12 +33,22 @@ pub fn ChapterRebuild::chapters(self : ChapterRebuild) -> Array[Entry] {
 }
 
 ///|
+/// True for reference plans that downscale or write long durations.
+/// Hosts that borrow a reference must verify the audio before applying it.
+pub fn ChapterRebuild::requires_aac(self : ChapterRebuild) -> Bool {
+  self.check_reference
+}
+
+///|
 /// Exact output tables, including the actual rounded Nero starts.
 pub fn ChapterRebuild::preview_json(self : ChapterRebuild) -> Json {
   {
     "new_track": self.regions == 0,
     "chapter_regions": self.regions,
     "extended_tail": self.extended,
+    "requires_aac": self.requires_aac(),
+    "previous_hz": self.old_hz.to_double(),
+    "chapter_hz": self.hz.to_double(),
     "output_size": self.output_size.to_double(),
     "quicktime": audit_entries(self.target),
     "nero": match self.nero {
@@ -56,6 +69,11 @@ pub fn ChapterRebuild::verify(
     actual.nonincreasing_nero.is_empty() &&
     actual.pairing_error is None else {
     raise Input("重建副本播放时长或章节结构未通过复核")
+  }
+  for e in actual.quicktime {
+    guard e.scale is Some(s) && s.n == 1N && s.d == BigInt::from_int64(self.hz) else {
+      raise Input("副本章节时基与计划不符")
+    }
   }
   verify_repair_entries(self.target, self.nero, actual)
 }
@@ -159,13 +177,14 @@ pub fn ChapterRebuildReader::plan(
     raise Input("成片读取未完成")
   }
   let a = p.audit()
-  self.assemble(rebuild_data(a, original, plan.unit))
+  self.assemble(rebuild_data(a, original, plan.unit), reference=true)
 }
 
 ///|
 fn ChapterRebuildReader::assemble(
   self : ChapterRebuildReader,
   tables : ChapterData,
+  reference~ : Bool = false,
 ) -> ChapterRebuild raise Invalid {
   let p = self.probe
   guard p.phase is Complete(plan, _) &&
@@ -179,7 +198,7 @@ fn ChapterRebuildReader::assemble(
   let data = if tables.create is Some(_) {
     tables
   } else {
-    { ..tables, clock: chapter_clock(raw[:], a, plan.unit), }
+    { ..tables, clock: chapter_clock(raw[:], a, plan.unit, tables.hz), }
   }
   guard a.playback is Some(duration) else {
     raise Input("无法确认播放时长")
@@ -192,7 +211,9 @@ fn ChapterRebuildReader::assemble(
   } catch {
     Input(_) => false
   }
-  guard !identical else { raise Input("两份章节已相同，无需重建") }
+  guard !identical || data.clock is Some(_) else {
+    raise Input("两份章节已相同，无需重建")
+  }
   // Pack all new samples in the last physical run. Clear earlier runs
   // without shifting any gap or leaving abandoned title text in the copy.
   let (lo, hi) = p.media[0]
@@ -244,7 +265,20 @@ fn ChapterRebuildReader::assemble(
   changes.sort_by_key(fn(e) { e.offset })
   {
     regions: regions.length(),
-    extended: data.clock is Some(_),
+    check_reference: reference &&
+    (match data.clock {
+      Some(c) =>
+        BigInt::from_int64(c.hz) != plan.unit.d ||
+        c.movie_ticks >= 4294967295L ||
+        c.track_ticks >= 4294967295L
+      None => false
+    }),
+    old_hz: match data.create {
+      Some(t) => t.scale
+      None => plan.unit.d.to_int64()
+    },
+    hz: data.hz,
+    extended: data.clock is Some({ extend_tail: true, .. }),
     size: p.size,
     output_size,
     changes,

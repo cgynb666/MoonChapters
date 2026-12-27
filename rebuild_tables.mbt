@@ -1,5 +1,6 @@
 ///|
 priv struct ChapterData {
+  hz : Int64
   clock : ChapterClock?
   create : NewTextTrack?
   samples : Bytes
@@ -49,7 +50,7 @@ fn rebuild_ticks(t : Time, hz : BigInt) -> BigInt raise Invalid {
 }
 
 ///|
-/// Preserve the target timescale. Only the chapter end may be extended.
+/// Keep the target grid unless a long step needs an exact divisor.
 /// Do not round a boundary to make the reference fit the target.
 fn rebuild_data(
   a : Mp4Audit,
@@ -84,13 +85,14 @@ fn rebuild_data(
 fn build_chapter_tables(
   entries : Array[Entry],
   p : Time,
-  unit : Time,
+  original : Time,
   dual : Bool,
 ) -> ChapterData raise Invalid {
   let n = entries.length()
   guard n <= 2000 && (!dual || n <= 255) else {
     raise Input("目标章数超过当前格式限制，Nero 最多 255 章")
   }
+  let unit = chapter_unit(entries, original)
   let sizes = @buffer.Buffer()
   let times = @buffer.Buffer()
   let samples = @buffer.Buffer()
@@ -119,7 +121,7 @@ fn build_chapter_tables(
     let start = rebuild_ticks(e.start, unit.d)
     let stop = rebuild_ticks(end, unit.d)
     let step = stop - start
-    guard start == prev && step > 0N && step <= 4294967295N else {
+    guard start == prev && step > 0N && step < 2147483647N else {
       raise Input(
         "章节时间轴必须从零连续递增，且每章时长须在可表示范围内",
       )
@@ -166,6 +168,7 @@ fn build_chapter_tables(
     raise Input("章节未覆盖到播放末尾")
   }
   {
+    hz: unit.d.to_int64(),
     clock: None,
     create: None,
     samples: samples.to_bytes(),

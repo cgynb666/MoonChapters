@@ -1,6 +1,6 @@
 // Keep the original File for an optional, explicit repair preview.
 // Replacing the slot revokes any pending read before it can update the page.
-export function createDiff({ createRepair, open_repair, open_rebuild, open_toc, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active }) {
+export function createDiff({ createRepair, open_aac, open_repair, open_rebuild, open_toc, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active }) {
   const cards = [0,1].map(i=>$('[data-side="'+i+'"]'))
   const slots = [null,null]
   const directory=$('#write-text'), fileBox=$('#write-file'), writeCard=$('#write-card')
@@ -10,7 +10,7 @@ export function createDiff({ createRepair, open_repair, open_rebuild, open_toc, 
   const tables = {quicktime:'QuickTime',nero:'Nero'}
   const save = $('#diff-download'), swap = $('#diff-swap'), error = $('#diff-error')
   const notes = $('#diff-notes'), groups = $('#diff-groups')
-  const resetRepair = createRepair({$,add,clock,slots,active,open_repair, open_rebuild,open_toc,writing:()=>writing,directory,reading:()=>!!textJob || !!importError,inspect_file,feedRanges})
+  const resetRepair = createRepair({$,add,clock,slots,active,open_aac, open_repair, open_rebuild,open_toc,writing:()=>writing,directory,reading:()=>!!textJob || !!importError,inspect_file,feedRanges})
   let result = ''
 
   function describe(a) {
