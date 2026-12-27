@@ -84,7 +84,10 @@ def fixtures(t, large):
     yield 'cover and faststart', a, tagged, 'equal'
     yield 'same duration, different signal', a, b, 'different'
     recoded = t / 'recoded.m4b'
-    ff('-i', a, '-c:a', 'aac', '-b:a', '32k', recoded)
+    # Decoders can expose the final AAC frame's padding. Keep the exact
+    # original sample count so this tests encoding changes, not a longer edit.
+    ff('-i', a, '-af', 'atrim=end_sample=88200', '-c:a', 'aac', '-b:a', '32k',
+       '-movie_timescale', '22050', recoded)
     yield 'recoded', a, recoded, 'different'
     # Independent packet locations. Mutate a byte in the last packet, and
     # interchange two different equal-length packets in the middle.
