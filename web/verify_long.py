@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import json
 import subprocess
 
+from mutagen import version as mutagen_version
 from mutagen.mp4 import MP4
 from playwright.sync_api import sync_playwright, expect
 
@@ -81,6 +82,21 @@ def inspect(path):
     raise AssertionError('missing chapter track')
 
 
+def nero(path):
+    movie = dict(boxes(path.read_bytes()))[b'moov']
+    data = dict(boxes(dict(boxes(movie))[b'udta']))[b'chpl']
+    assert data[0] == 1
+    at, rows = 9, []
+    for _ in range(data[8]):
+        tick = int.from_bytes(data[at:at+8], 'big')
+        end = at+9+data[at+8]
+        assert end <= len(data)
+        rows.append((tick, data[at+9:end].decode('utf8')))
+        at = end
+    assert at == len(data)
+    return rows
+
+
 def audio(path):
     return subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'a',
         '-show_packets', '-show_streams', '-show_data_hash', 'sha256', '-show_entries',
@@ -136,8 +152,18 @@ def verify(root, page, url, native=None, capture=False):
     assert len(after['steps']) == 3 and all(0 < n < 2147483647 for n in after['steps'])
     rows = chapters(good)
     assert chapters(out) == rows and len(rows) == 3
-    assert [(round(c.start*10000000), c.title) for c in MP4(out).chapters] == [
-        (round(start*10000000), title) for start, _, title in rows]
+    ticks = nero(out)
+    assert ticks == [(int(start*10000000 + Fraction(1,2)), title) for start, _, title in rows]
+    # 1.47.0 divides by the movie clock after dividing by 10,000. Keep
+    # this observation separate from the exact on-disk chpl check above.
+    legacy = mutagen_version == (1,47,0)
+    reader = list(MP4(out).chapters)
+    assert len(reader) == len(ticks)
+    for c, (tick, title) in zip(reader,ticks):
+        expected = tick/10000/after['movie_hz'] if legacy else tick/10000000
+        assert c.title == title and abs(c.start-expected) < 1e-8
+    print('Mutagen',mutagen_version,'Nero starts',[c.start for c in reader],
+          'legacy movie-clock scaling' if legacy else '100 ns ticks')
     tags = MP4(bad).tags
     assert tags == MP4(out).tags and tags != MP4(good).tags
     if capture:
@@ -159,6 +185,8 @@ def verify(root, page, url, native=None, capture=False):
                 assert proc.returncode == 0 and dest.read_bytes() == out.read_bytes(), proc.stdout
     report = dict(before=before,after=after,packets=av.count(b'packet|'),
                   starts=[str(r[0]) for r in rows], wrong_rejected=True,
+                  nero_ticks=[t for t,_ in ticks],mutagen_version=mutagen_version,
+                  mutagen_starts=[c.start for c in reader],
                   audio_equal=True,metadata_equal=True,decoded=True)
     print(report,flush=True)
     if capture:
