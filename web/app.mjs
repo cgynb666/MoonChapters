@@ -1,5 +1,6 @@
 import { setupSample } from './sample.mjs'
-import { createRepair, rebuildCopy } from './repair.mjs'
+import { setupListening } from './listening.mjs'
+import { createRepair, rebuildCopy, checkAudio, audioDifference } from './repair.mjs'
 import { createDiff } from './diff.mjs'
 import { check_json, export_json, open_audit_media, inspect_file, compare_files, open_aac, open_repair, open_rebuild, open_toc } from './core.js'
 import { feedRanges, readMedia, clock, tailNote } from './media.mjs'
@@ -353,7 +354,7 @@ $('#to-export').onclick = () => {
 $('#guide').onclick = () => $('#help').showModal()
 $('#close').onclick = () => $('#help').close()
 document.addEventListener('keydown',event=>{
-  if ($('#tour').open) return
+  if ($('dialog[open]')) return
   if (mode==='diff' || mode==='write') return
   if ((event.ctrlKey || event.metaKey) && event.key==='Enter' && !$('#help').open) {
     event.preventDefault()
@@ -674,7 +675,7 @@ function endDrag() {
 document.addEventListener('dragover',event=>{
   if (!event.dataTransfer.types.includes('Files')) return
   event.preventDefault()
-  if ($('#tour').open) return
+  if ($('dialog[open]')) return
   if (mode==='diff' || mode==='write') return diff.hover(event)
   // A file name may only become available on drop. Don't guess the destination.
   const type = event.dataTransfer.items[0]?.type
@@ -689,7 +690,7 @@ document.addEventListener('drop',event=>{
   endDrag()
   if (!event.dataTransfer.types.includes('Files')) return
   event.preventDefault()
-  if ($('#help').open || $('#tour').open) return
+  if ($('dialog[open]')) return
   const files = event.dataTransfer.files
   if (mode==='diff' || mode==='write') return diff.drop(files,event.target)
   if (files.length!==1) {
@@ -711,6 +712,7 @@ const resize = new ResizeObserver(entries => {
   for (const {target} of entries) syncScroll(target)
 })
 for (const el of [left,right]) resize.observe(el)
+setupListening({$,add,fixtures,inspect_file,feedRanges,open_rebuild,open_aac,checkAudio,audioDifference,rebuildCopy,clock})
 setupSample({$,add,fixtures,readMedia,open_audit_media,feedRanges,inspect_file,open_toc,rebuildCopy,clock})
 const diff = createDiff({ createRepair, open_aac, open_repair, open_rebuild, open_toc, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active:()=>mode==='diff' || mode==='write' })
 setMode('check')
