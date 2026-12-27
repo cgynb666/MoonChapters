@@ -19,9 +19,26 @@ pub struct TitlePatch {
 /// Snapshot of the requested edits. The caller owns file I/O.
 pub struct TitleRepair {
   size : Int64
+  priv check_reference : Bool
   priv edits : Array[TitlePatch]
   priv expected : Array[Entry]
   priv nero : Array[Entry]?
+}
+
+///|
+/// Classify by enabled tracks, never by filename. An unsupported audio
+/// description in this class must fail verification, not silently opt out.
+fn single_audio_pair(a : Mp4Audit, b : Mp4Audit) -> Bool {
+  fn single(x : Mp4Audit) -> Bool {
+    x.track_times.length() == 1 && x.track_times[0].kind == "soun"
+  }
+  single(a) && single(b)
+}
+
+///|
+/// The host must obtain Equal on the same input snapshots before writing.
+pub fn TitleRepair::requires_aac(self : TitleRepair) -> Bool {
+  self.check_reference
 }
 
 ///|
@@ -209,6 +226,10 @@ pub fn Mp4RepairReader::plan(
   edits.sort_by_key(fn(e) { e.offset })
   {
     size: p.size,
+    check_reference: match basis {
+      Original(r) => single_audio_pair(a, r)
+      _ => false
+    },
     edits,
     expected,
     nero: if a.nero is None {

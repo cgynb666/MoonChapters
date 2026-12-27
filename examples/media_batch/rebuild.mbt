@@ -50,18 +50,19 @@ fn rebuild(
     Some(reference) => reader.plan(reference)
     None => reader.plan_toc(text)
   }
-  if plan.requires_aac() {
+  let evidence : Json = if plan.requires_aac() {
     guard ref_file is Some(f) && ref_state is Some((n, before)) else {
-      raise @mc.Invalid::Input("缺少长章重建参考文件")
+      raise @mc.Invalid::Input("缺少重建参考文件")
     }
-    match verify_open_audio(f, src) {
+    let result = verify_open_audio(f, src)
+    match result {
       Equal(_) => ()
       Different(kind, _, _) =>
         raise @mc.Invalid::Input(
-          "两份 AAC 不一致，已停止长章重建：" + kind.code(),
+          "两份 AAC 不一致，已停止重建：" + kind.code(),
         )
       Unverifiable(msg) =>
-        raise @mc.Invalid::Input("无法核验长章参考音频：" + msg)
+        raise @mc.Invalid::Input("无法核验参考音频：" + msg)
     }
     let now = f.mtime()
     let target_now = src.mtime()
@@ -72,6 +73,14 @@ fn rebuild(
       target_now.sec() == stamp.sec() &&
       target_now.nsec() == stamp.nsec() else {
       raise @mc.Invalid::Input("读取期间文件已变化，停止重建")
+    }
+    result.to_json()
+  } else if toc {
+    Json::null()
+  } else {
+    {
+      "status": "not_checked",
+      "reason": "含视频或多轨，未核验音画，请人工确认剪辑版本",
     }
   }
   guard output is Some(path) else {
@@ -85,6 +94,7 @@ fn rebuild(
     }
     let preview = @mc.compare_media(reference, target_audit).to_json()
     return {
+      "reference_audio": evidence,
       "preview": preview,
       "output_size": plan.output_size.to_double(),
       "planned": plan.preview_json(),
@@ -138,6 +148,7 @@ fn rebuild(
   }
   plan.verify(audit_file(dest))
   {
+    "reference_audio": evidence,
     "verified": true,
     "chapters": plan.chapters().length(),
     "output_size": plan.output_size.to_double(),

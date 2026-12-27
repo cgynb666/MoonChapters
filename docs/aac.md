@@ -2,6 +2,15 @@
 
 随本分支源码提供，Mooncakes 0.2.0 尚无此接口。适用于只有一条 AAC 音轨的有声书。给文件换过封面或章节后，比较两侧的编码音频、包边界和有效时间线。章节、封面和标题本来就可能变化，仍应另用 `compare_media` 和元数据工具核对。
 
+## 什么时候会自动核验
+
+在「双文件对照」中按原件恢复等长标题或重建全部章节时，如果两侧启用的音视频轨各只有一条音轨，就必须先逐包核验。文件扩展名和时基不影响判定。仅查看章节差异不会触发整段音频读取。核验可能读完两份文件的全部编码音频，取消或换片会作废当前预览。
+
+- 只有 `equal` 才继续展示改动。即便录音听起来一样，重新编码或不支持的封装也可能导致中止。仍需人工确认章节含义。
+- 普通含视频或多音轨的组合会提示未核验音画。若参考重建需要降低时基或写入宽时长字段，仍强制要求核验通过。文字目录写入、同一文件内的双表同步没有外部参照。
+- Native 的 `--preview-rebuild` 和 `--rebuild` 在成功的 JSON 中返回 `reference_audio`。核验通过时包含 `status: equal` 和包数，未核验时为 `status: not_checked` 并说明原因。必需的核验失败会退出 2，且不会创建输出文件。
+- 调用库的程序应读取 `TitleRepair::requires_aac()` 或 `ChapterRebuild::requires_aac()`。若返回真，宿主必须用生成计划时的同一对不可变文件运行 `AacVerifier` 并取得 `Equal`，再允许应用改动。计划自身不读取音频载荷。
+
 ## 从源码试跑
 
 在具备 Native 编译环境的仓库根目录执行以下命令，路径相对于示例目录。
@@ -26,7 +35,7 @@ moon run . --target native --release -- --verify-aac reference.m4b target.m4b
 
 纯 MoonBit 接口见 [AacVerifier](../aac_compare.mbt) 和 [Native 读取循环](../examples/media_batch/audio.mbt)。创建时传入参考与目标的字节数。重复调用 request，严格按 side、offset、length 从同一个不可变文件快照读取，随后 feed。没有下一次请求时取 finish。提前 finish 会返回证据不足。取消或 I/O 失败时调用 cancel 并丢弃实例，禁止在两次读取之间替换文件。Native 示例对两个已打开文件复查长度和修改时间，无法识别保留时间戳的等长改写或路径替换，请使用稳定副本。
 
-JS 示例需要先在根目录执行 `moon build --target js --release`。下面的输入为两个浏览器 File。可以把模块和调用方打包到本地应用。此分支没有改动线上演示或现有章节修复逻辑。
+JS 示例需要先在根目录执行 `moon build --target js --release`。下面的输入为两个浏览器 File。可以把模块和调用方打包到本地应用。
 
 ```js
 import { open_aac } from './_build/js/release/build/probe_js/probe_js.js'

@@ -121,6 +121,13 @@ def exercise(page,root,url):
         preview(source)
         expect(status).to_contain_text(f'共 {count} 处')
         expect(page.locator('#repair-rows')).to_contain_text('习题')
+        summary = page.locator('#repair-summary')
+        if a == 'original.mp4':
+            expect(summary).to_contain_text('未核验音画')
+        elif a:
+            expect(summary).to_contain_text('个 AAC 包')
+        else:
+            expect(summary).to_be_empty()
         for width in [320,1280]:
             page.set_viewport_size({'width':width,'height':950})
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

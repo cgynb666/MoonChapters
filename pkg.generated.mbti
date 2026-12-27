@@ -298,6 +298,7 @@ pub struct TitleRepair {
   // private fields
 }
 pub fn TitleRepair::patches(Self) -> Array[TitlePatch]
+pub fn TitleRepair::requires_aac(Self) -> Bool
 pub fn TitleRepair::verify(Self, Mp4Audit) -> Unit raise Invalid
 
 pub struct Track {
