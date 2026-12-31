@@ -176,3 +176,42 @@ fn plan_stream(
     plan.preview_json().stringify()
   })
 }
+
+///|
+/// The host passes the packet count only after a fresh, positive AAC comparison.
+#export_name("open_nero_recovery")
+pub fn open_nero_recovery(
+  size : Double,
+  part : (Double, Double, Bytes) -> Unit,
+  ready : ((@moonchapters.Mp4Audit, Double) -> String) -> Unit,
+) -> (Double, Bytes) -> String {
+  guard @probe_js.valid_position(size) else {
+    return fn(_, _) {
+      Json::object({ "error": "文件大小无效" }).stringify()
+    }
+  }
+  let reader = @moonchapters.ChapterRebuildReader::new(size.to_int64()) catch {
+    @moonchapters.Invalid::Input(msg) =>
+      return fn(_, _) { Json::object({ "error": msg }).stringify() }
+  }
+  repair_stream(fn() { reader.request() }, (o, b) => reader.feed(o, b), () => {
+    let recovery = reader.recover_nero()
+    for e in recovery.rebuild().edits() {
+      part(e.offset.to_double(), e.remove_bytes.to_double(), e.replacement)
+    }
+    ready(fn(a, count) {
+      guard @probe_js.valid_position(count) &&
+        count > 0.0 &&
+        count <= 10000000.0 else {
+        return "缺少副本音频核验结果"
+      }
+      try {
+        recovery.verify(a, Equal(count.to_int()))
+        ""
+      } catch {
+        @moonchapters.Invalid::Input(msg) => msg
+      }
+    })
+    recovery.preview_json().stringify()
+  })
+}

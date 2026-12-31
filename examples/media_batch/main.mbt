@@ -50,30 +50,39 @@ fn main {
   }
   if args.length() > 1 &&
     (
+      args[1] == "--preview-nero" ||
+      args[1] == "--recover-nero" ||
       args[1] == "--preview-rebuild" ||
       args[1] == "--rebuild" ||
       args[1] == "--preview-toc" ||
       args[1] == "--write-toc"
     ) {
-    let preview = args[1] == "--preview-rebuild" || args[1] == "--preview-toc"
+    let internal = args[1] == "--preview-nero" || args[1] == "--recover-nero"
+    let preview = args[1] == "--preview-nero" ||
+      args[1] == "--preview-rebuild" ||
+      args[1] == "--preview-toc"
     let toc = args[1] == "--write-toc" || args[1] == "--preview-toc"
     let mut failed = false
     let result : Json = try {
-      guard args.length() == (if preview { 4 } else { 5 }) else {
+      let at = if internal { 2 } else { 3 }
+      guard args.length() == at + (if preview { 1 } else { 2 }) else {
+        if internal {
+          raise @mc.Invalid::Input(
+            "找回章节只需一份待修文件，写入时还需新副本路径",
+          )
+        }
         raise @mc.Invalid::Input(
           "请提供原件或目录、成片，写入时还需新副本路径",
         )
       }
-      rebuild(
-        args[2],
-        args[3],
-        if preview {
-          None
-        } else {
-          Some(args[4])
-        },
-        toc~,
-      )
+      let source : RebuildSource = if internal {
+        InternalNero
+      } else if toc {
+        Outline(args[2])
+      } else {
+        Reference(args[2])
+      }
+      rebuild(source, args[at], if preview { None } else { Some(args[at + 1]) })
     } catch {
       @mc.Invalid::Input(msg) => {
         failed = true

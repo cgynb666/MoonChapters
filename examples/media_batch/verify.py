@@ -138,3 +138,25 @@ with tempfile.TemporaryDirectory() as tmp:
     print('Native input order and QT-only output verified.')
     print('Native preview, rebuild, read-back and exclusive creation passed.')
     print('Native range I/O, UTF-8 paths, batch isolation and exit codes passed.')
+
+    # Single damaged input, no reference and no sidecar. A successful write
+    # has to re-parse the real output and verify every AAC packet.
+    damaged = root.parents[1]/'web/sample/tide.m4b'
+    snapshot = damaged.read_bytes()
+    recovered = Path(tmp)/'仅从同一文件找回.m4b'
+    proposal, = compare(0, '--preview-nero', damaged)
+    assert not recovered.exists()
+    assert [r['retained_sample'] for r in proposal['boundaries']] == [None, 1, None]
+    restored, = compare(0, '--recover-nero', damaged, recovered)
+    assert restored['verified'] and restored['recovery'] == proposal
+    assert restored['copy_audio'] == {'status':'equal', 'packets':10314}
+    assert recovered.stat().st_size == proposal['planned']['output_size']
+    new_bytes = recovered.read_bytes()
+    compare(2, '--preview-nero', recovered)
+    compare(2, '--recover-nero', damaged, recovered)
+    compare(2, '--recover-nero', damaged, damaged)
+    compare(2, '--recover-nero', damaged)
+    compare(2, '--recover-nero', recovered, rejected)
+    assert not rejected.exists()
+    assert recovered.read_bytes() == new_bytes and damaged.read_bytes() == snapshot
+    print('Single-file recovery verified with no external reference, including overwrite refusal.')
