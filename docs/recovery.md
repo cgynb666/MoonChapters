@@ -45,7 +45,32 @@ moon run . --target native --release -- --recover-nero ../../web/sample/tide.m4b
 
 **唯一性只限于这些假设下的起点。** 如果另一个工具人为改过缺失章的标题，可能没有独立信息能揭示这种改动。完整 Nero 表也可能来自不同编辑版本。请核对内容，必要时改用独立原件或文字目录。
 
-## 公开录音对照
+## 只改书名也会丢章吗？
+
+我们用 [LibriVox 的公开录音](https://archive.org/details/usconstitution_1610_librivox)做了一组对照。请使用[这个 M4B](https://archive.org/download/usconstitution_1610_librivox/usconstitution_1610_librivox.m4b)。原书完好，故障是在副本中复现的。没有收集用户的私有文件。
+
+[实验脚本](../web/verify_retag.py)用 Mutagen 1.48.1 分别保存两份副本，只从对照组去掉封面。核对其余标签和章节后，分别运行同一条改名命令，不指定时钟。
+
+```sh
+ffmpeg -nostdin -v error -i input.m4b -c copy -metadata "title=New Title" out.m4b
+```
+
+| FFmpeg 9.0.1 本机实验 | 自动选择的影片时钟 | QuickTime 实际样本 | 无效时长诊断 | 退出码 |
+| --- | ---: | ---: | ---: | ---: |
+| 去掉封面再改书名 | 44,100 Hz | 3 | 0 | 0 |
+| 保留原封面再改书名 | 4,410,000 Hz | 1 | 2 | 0 |
+
+带封面的副本只剩第二章。原来的 Nero 目录仍有三条。用受损文件单独恢复后，三章的标题、起点、终点都和原书相同，新书名和原封面 JPEG 字节都保留下来。把这份受损件直接用 `-c copy -movie_timescale 44100` 再封装一次，虽然章节轨有了三个样本，第一章却使用了第二章的标题。只比较这条命令与这份文件。读者也可以用独立原件或手工整理的目录。
+
+完成[浏览器依赖安装与构建](cli.md#验证离线体验与媒体修复)后，在仓库根目录运行下列命令。需要兼容的封装器。若未复现丢章，脚本会停止，不把完整文件算作恢复成功。另见 [FFmpeg 关于封面与时钟的讨论](https://mail-archive.com/ffmpeg-devel%40ffmpeg.org/msg191419.html)。
+
+```sh
+python -B web/verify_retag.py original.m4b --capture retag-evidence --keep-input
+```
+
+`--capture` 要求新目录，不指定时使用临时目录。`--keep-input` 另存受损件。可加 `--native` 复核已构建的原生示例。结果中的 `comparison.json` 对比原书、两份预处理文件、两份改名文件、直接重封装件和恢复件。七份文件的 145,316 个 AAC 包、时间戳、大小及编码配置全部吻合。
+
+## 显式指定时钟的对照
 
 使用 LibriVox 的 [United States Constitution and Amendments](https://archive.org/details/usconstitution_1610_librivox)，文件为[这一版 M4B](https://archive.org/download/usconstitution_1610_librivox/usconstitution_1610_librivox.m4b)。原录音是好的。我们人为改变封装时钟以复现丢章，未获得任何报障用户的私有文件。
 
