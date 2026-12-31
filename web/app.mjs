@@ -1,8 +1,9 @@
 import { setupSample } from './sample.mjs'
+import { setupRecovery } from './recovery.mjs'
 import { setupListening } from './listening.mjs'
 import { createRepair, rebuildCopy, checkAudio, audioDifference } from './repair.mjs'
 import { createDiff } from './diff.mjs'
-import { check_json, export_json, open_audit_media, inspect_file, compare_files, open_aac, open_repair, open_rebuild, open_toc } from './core.js'
+import { check_json, export_json, open_audit_media, inspect_file, compare_files, open_aac, open_repair, open_rebuild, open_toc, open_nero_recovery } from './core.js'
 import { feedRanges, readMedia, clock, tailNote } from './media.mjs'
 const fixtures = /*fixtures*/null
 const $ = selector => document.querySelector(selector)
@@ -534,6 +535,9 @@ function showAudit(media) {
     panel.open = true
     alert.hidden = false
     if (items.length) render(alert,items[0])
+    if (media.file && qt.length && nero.length > qt.length) {
+      add(alert,'button','recovery-link','检查单文件找回').onclick = () => openRecovery(media.file)
+    }
     add(alert,'button','','查看全部记录 ↓').onclick = () => {
       panel.open = true
       panel.scrollIntoView({block:'start'})
@@ -587,7 +591,7 @@ function showSource() {
 
 async function loadMedia(file) {
   // Object identity cancels obsolete reads without discarding edits to the TOC.
-  const media = {name:file.name, pending:true}
+  const media = {name:file.name, file, pending:true}
   pendingText.delete(right)
   state.media = media
   state.custom = true
@@ -712,6 +716,7 @@ const resize = new ResizeObserver(entries => {
   for (const {target} of entries) syncScroll(target)
 })
 for (const el of [left,right]) resize.observe(el)
+const openRecovery = setupRecovery({$,add,fixtures,feedRanges,open_nero_recovery,inspect_file,open_aac,checkAudio,rebuildCopy,clock,supported})
 setupListening({$,add,fixtures,inspect_file,feedRanges,open_rebuild,open_aac,checkAudio,audioDifference,rebuildCopy,clock})
 setupSample({$,add,fixtures,readMedia,open_audit_media,feedRanges,inspect_file,open_toc,rebuildCopy,clock})
 const diff = createDiff({ createRepair, open_aac, open_repair, open_rebuild, open_toc, $, add, downloadText, feedRanges, inspect_file, compare_files, clock, supported, active:()=>mode==='diff' || mode==='write' })
