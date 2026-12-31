@@ -85,3 +85,7 @@ moon run . --target native --release -- "原件.m4b" "成片.m4b" "原件2.mp4" 
 验证脚本使用 FFmpeg 生成临时测试文件。批量程序本身无需 FFmpeg。每两个参数为一对，按次序每行输出一个 JSON 对象，含 `pair` 和 `report`，失败时给出 `side` 与 `error` 并继续处理下一对。直接执行构建出的程序时，退出码 0 表示没有明确变化或待复核项，1 表示有变化或待复核，2 表示参数错误或至少一对读取失败。CI 在 Ubuntu 上构建并执行该程序。
 
 [同章数异常测试](../media_diff_wbtest.mbt) 使用合成的 28 章时间轴模拟首章时长为零、002 缺失和 028 重复的情形，未使用事故原件。
+
+### 从 0.3.0 升级阅读器
+
+本分支将 `AacVerifier`、`Mp4Probe`、`Mp4RepairReader` 和 `ChapterRebuildReader` 的接口声明从只有私有字段的 `pub struct` 改成不透明类型。使用现有构造方法取得实例，再通过 `request` 和 `feed` 驱动。公开的方法签名未变。请勿依赖生成接口文件中的结构体表示形式。可用 `moon test --target js` 运行 [包外调用测试](../api_test.mbt)。

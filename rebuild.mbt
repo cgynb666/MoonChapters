@@ -79,12 +79,12 @@ pub fn ChapterRebuild::verify(
 }
 
 ///|
-pub struct ChapterRebuildReader {
-  priv allow_new : Bool
-  priv probe : Mp4Probe
-  priv mut raw : Bytes?
-  priv mut movie_start : Int64
-  priv mut media_start : Int64
+struct ChapterRebuildReader {
+  allow_new : Bool
+  probe : Mp4Probe
+  mut raw : Bytes?
+  mut movie_start : Int64
+  mut media_start : Int64
 }
 
 ///|

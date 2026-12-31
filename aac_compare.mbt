@@ -164,10 +164,10 @@ priv enum AacPhase {
 
 ///|
 /// A read-only comparison. Inputs must be stable snapshots throughout the scan.
-pub struct AacVerifier {
-  priv mut phase : AacPhase
-  priv target_size : Int64
-  priv mut cursors : (AacCursor, AacCursor)?
+struct AacVerifier {
+  mut phase : AacPhase
+  target_size : Int64
+  mut cursors : (AacCursor, AacCursor)?
 }
 
 ///|

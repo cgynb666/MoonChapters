@@ -195,14 +195,14 @@ priv enum MpPhase {
 
 ///|
 /// Single-file scanner. The host controls I/O and can discard a probe to cancel.
-pub struct Mp4Probe {
-  priv size : Int64
-  priv auditing : Bool
-  priv mut phase : MpPhase
-  priv mut headers : Int32
-  priv mut ftyp : Bool
-  priv mut movie : Mp4Range?
-  priv media : Array[(Int64, Int64)]
+struct Mp4Probe {
+  size : Int64
+  auditing : Bool
+  mut phase : MpPhase
+  mut headers : Int32
+  mut ftyp : Bool
+  mut movie : Mp4Range?
+  media : Array[(Int64, Int64)]
 }
 
 ///|
