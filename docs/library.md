@@ -89,3 +89,11 @@ moon run . --target native --release -- "原件.m4b" "成片.m4b" "原件2.mp4" 
 ### 从 0.3.0 升级阅读器
 
 本分支将 `AacVerifier`、`Mp4Probe`、`Mp4RepairReader` 和 `ChapterRebuildReader` 的接口声明从只有私有字段的 `pub struct` 改成不透明类型。使用现有构造方法取得实例，再通过 `request` 和 `feed` 驱动。公开的方法签名未变。请勿依赖生成接口文件中的结构体表示形式。可用 `moon test --target js` 运行 [包外调用测试](../api_test.mbt)。
+
+### 从同一文件恢复长章
+
+本分支新增 [`ChapterRebuildReader::recover_nero()`](../nero_recovery.mbt)。Mooncakes 0.3.0 尚无该接口。使用 `ChapterRebuildReader::new`，按请求提供文件范围，读完后调用 `recover_nero()`。保留返回的 `NeroRecovery`，用 `boundaries()` 查看每个 Nero 起点、反推的原始刻度和残留样本号，用 `preview_json()` 交由用户确认。
+
+确认后按 `rebuild().edits()` 生成新文件。调用者负责检查未修改区间、写入范围和文件稳定性。对新副本重新审计，使用同一输入和副本完整执行 `AacVerifier`，将实际的审计和音频结论传入 `NeroRecovery::verify`。此处没有外部参考件，故 `requires_aac()` 为假。**副本音频核验仍为必做步骤**。库不持有文件句柄，无法证明调用者提供的核验结果来自哪一份文件。
+
+参见[可运行消费端](../examples/media_batch/rebuild.mbt)与[适用范围和复现命令](recovery.md)。
