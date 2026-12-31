@@ -1,10 +1,10 @@
 # MoonChapters
 
-从原件借用章节时，如果两边都是单音轨且无视频，网页和 Native 重建示例会先[逐包核对 AAC 和播放时间线](docs/aac.md)。选错同样时长的录音或无法核验时，会停止生成副本。从 0.2.0 升级时，请先阅读 [0.3.0 迁移说明](CHANGELOG.md)。
-
 用文字目录核对视频、播客和有声书的章节，找出漏章、错位和同名歧义。对支持的 MP4、M4B 和 M4A，可以把正确目录写进新副本，保留原文件，音视频不转码。
 
-**[打开在线演示](https://cgynb666.github.io/MoonChapters/)**　·　[浏览器操作指南](docs/media.md)　·　[文本 CLI](docs/cli.md)　·　[MoonBit API 与 Native 示例](docs/library.md)　·　[测试记录](https://github.com/cgynb666/MoonChapters/actions/workflows/test.yml)
+**[打开在线演示](https://cgynb666.github.io/MoonChapters/)**　·　[复现课程目录核对](#复现课程目录核对)　·　[浏览器操作指南](docs/media.md)　·　[文本 CLI](docs/cli.md)　·　[MoonBit API 与 Native 示例](docs/library.md)　·　[测试记录](https://github.com/cgynb666/MoonChapters/actions/workflows/test.yml)
+
+从原件借用章节时，如果两边都是单音轨且无视频，网页和 Native 重建示例会先[逐包核对 AAC 和播放时间线](docs/aac.md)。选错同样时长的录音或无法核验时，会停止生成副本。从 0.2.0 升级时，请先阅读 [0.3.0 迁移说明](CHANGELOG.md)。
 
 ## 同样长的两份录音，选哪份恢复章节？
 
@@ -59,14 +59,23 @@ moon add cgynb666/moonchapters@0.3.0
 
 ### 复现课程目录核对
 
-在仓库根目录使用 MoonBit 工具链和 Node.js 24。无需安装 npm 依赖。
+在仓库根目录使用 MoonBit 工具链和 Node.js 24，无需安装 npm 依赖。先核对一份故意漏章的[示例](examples/README.md)。**这次预期返回 1**，表示发现差异。目录第 3 行的「练习」缺失，第 4 行的「总结」晚了 5 秒。
 
 ```sh
 moon build --target js --release
 node chapters.mjs check examples/课程目录.txt examples/发布前章节表.ffmeta
 ```
 
-[示例](examples/README.md) 故意漏掉目录第 3 行的「练习」，第 4 行的「总结」晚了 5 秒。命令返回 `1` 表示有差异，`0` 表示通过，`2` 表示输入或运行错误。执行 `node web/build.mjs` 可生成单文件离线版 `_build/site/index.html`。
+假设你已确认文字目录正确，成片总长为 3 分 30 秒。用它生成一份新章节表，再核对一次。这次应显示「正常 4 节」并返回 0。
+
+```sh
+node chapters.mjs export toc examples/课程目录.txt course.ffmeta --seconds 03:30
+node chapters.mjs check examples/课程目录.txt course.ffmeta
+```
+
+这里核对的是新章节表，原表和成片都没有改动。若 `course.ffmeta` 已存在，请在两条命令中换用同一个新文件名。返回 2 表示输入或运行错误。另见[多文件 CUE 导出示例](docs/cli.md#导出章节表)。
+
+执行 `node web/build.mjs` 可生成单文件离线版 `_build/site/index.html`。
 
 ### 用 Native 命令行重做样片
 
