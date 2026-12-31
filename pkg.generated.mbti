@@ -100,6 +100,7 @@ pub fn ChapterRebuildReader::for_toc(Int64) -> Self raise Invalid
 pub fn ChapterRebuildReader::new(Int64) -> Self raise Invalid
 pub fn ChapterRebuildReader::plan(Self, Mp4Audit) -> ChapterRebuild raise Invalid
 pub fn ChapterRebuildReader::plan_toc(Self, String) -> ChapterRebuild raise Invalid
+pub fn ChapterRebuildReader::recover_nero(Self) -> NeroRecovery raise Invalid
 pub fn ChapterRebuildReader::request(Self) -> Mp4Range?
 
 pub(all) enum ChapterTable {
@@ -229,6 +230,20 @@ pub struct Mp4TrackTime {
   kind : String
   duration : Time?
 }
+
+pub struct NeroBoundary {
+  nero_tick : @bigint.BigInt
+  chapter_tick : @bigint.BigInt
+  duration_ticks : @bigint.BigInt
+  retained_sample : Int32?
+  observed_ticks : @bigint.BigInt?
+}
+
+type NeroRecovery
+pub fn NeroRecovery::boundaries(Self) -> Array[NeroBoundary]
+pub fn NeroRecovery::preview_json(Self) -> @json.Json
+pub fn NeroRecovery::rebuild(Self) -> ChapterRebuild
+pub fn NeroRecovery::verify(Self, Mp4Audit, AacVerdict) -> Unit raise Invalid
 
 pub struct RebuildEdit {
   offset : Int64

@@ -81,6 +81,7 @@ pub fn ChapterRebuild::verify(
 ///|
 struct ChapterRebuildReader {
   allow_new : Bool
+  mut canonical_titles : Bool
   probe : Mp4Probe
   mut raw : Bytes?
   mut movie_start : Int64
@@ -93,6 +94,7 @@ pub fn ChapterRebuildReader::new(
 ) -> ChapterRebuildReader raise Invalid {
   {
     allow_new: false,
+    canonical_titles: true,
     probe: Mp4Probe::new_audit(size),
     raw: None,
     movie_start: -1L,
@@ -151,6 +153,10 @@ pub fn ChapterRebuildReader::feed(
       }
       Titles(_, _) => {
         let n = mp_num(bytes[:], 0, 2).to_int()
+        let title = bytes[2:2 + n]
+        if !title.equal_to_bytes(@utf8.encode(mp_title(title))) {
+          self.canonical_titles = false
+        }
         let extra = bytes[2 + n:]
         guard extra.is_empty() ||
           extra.equal_to_bytes(b"\x00\x00\x00\x0cencd\x00\x00\x01\x00") else {
