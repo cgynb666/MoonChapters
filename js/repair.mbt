@@ -95,7 +95,18 @@ fn repair_stream(
             "修复读取偏移必须为非负安全整数",
           )
         }
-        feed(at.to_int64(), data)
+        guard request() is Some(range) &&
+          range.length == data.length() &&
+          range.offset == at.to_int64() else {
+          raise @moonchapters.Invalid::Input(
+            "未按请求提供完整修复范围",
+          )
+        }
+        // A JavaScript caller may reuse a single typed array after feed.
+        // In particular the movie index must survive subsequent title reads.
+        let owned : FixedArray[Byte] = FixedArray::make(data.length(), 0)
+        owned.blit_from_bytes(0, data, 0, data.length())
+        feed(range.offset, Bytes::from_array(owned[:]))
       }
       if request() is Some(r) {
         closed = false
