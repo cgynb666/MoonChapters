@@ -1,5 +1,7 @@
 """Author a new chapter track and edit it again through the offline page."""
 import json
+import shutil
+from argparse import ArgumentParser
 from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,6 +9,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright, expect
 from mutagen.mp4 import MP4
 from verify_rebuild import ROOT, FF, build, chapters, run
+from verify_long import boxes
 
 TEXT = '00:00 开场 #1=A;B\\\n00:01 练习😀\n00:02 练习😀'
 TITLES = ['开场 #1=A;B\\','练习😀','练习😀']
@@ -46,7 +49,41 @@ def packets(path):
     return tracks
 
 
+def check_chunk_tables(path, first_title):
+    # These small fixtures have one normal-sized mdat and a single text track.
+    raw = path.read_bytes()
+    top = list(boxes(raw))
+    start = 8
+    for kind, body in top:
+        if kind == b'mdat':
+            break
+        start += 8 + len(body)
+    end = start + len(dict(top)[b'mdat'])
+    seen = []
+    for kind,track in boxes(dict(top)[b'moov']):
+        if kind != b'trak':
+            continue
+        mdia = dict(boxes(dict(boxes(track))[b'mdia']))
+        handler = mdia[b'hdlr'][8:12]
+        table = dict(boxes(dict(boxes(mdia[b'minf']))[b'stbl']))
+        seen.append(handler)
+        if handler == b'text':
+            assert b'co64' not in table
+            stco = table[b'stco']
+            assert len(stco)==12 and int.from_bytes(stco[4:8],'big')==1
+            offset = int.from_bytes(stco[8:12],'big')
+            title = first_title.encode('utf8')
+            prefix = len(title).to_bytes(2,'big') + title
+            assert start <= offset and offset+len(prefix) <= end
+            assert raw[offset:offset+len(prefix)] == prefix
+        else:
+            assert handler in (b'soun', b'vide')
+            assert b'co64' in table and b'stco' not in table
+    assert seen.count(b'text')==1 and b'soun' in seen
+
+
 def verify(before,after,titles,end):
+    check_chunk_tables(after,titles[0])
     actual=chapters(after)
     assert actual==[(Fraction(i),Fraction(i+1) if i+1<len(titles) else end,title)
                     for i,title in enumerate(titles)],actual
@@ -189,6 +226,11 @@ def exercise(page,root,url):
 
 
 if __name__=='__main__':
+    ap=ArgumentParser()
+    ap.add_argument('--capture', type=Path, help='new directory for the four verified downloads')
+    args=ap.parse_args()
+    if args.capture and args.capture.exists():
+        ap.error('choose a new directory')
     with TemporaryDirectory() as tmp,sync_playwright() as pw:
         root=Path(tmp)
         make_inputs(root)
@@ -197,3 +239,9 @@ if __name__=='__main__':
             exercise(browser.new_page(offline=True),root,(ROOT/'_build/site/index.html').as_uri())
         finally:
             browser.close()
+        if args.capture:
+            outputs=sorted(root.glob('out-*.*'))
+            assert len(outputs)==4
+            args.capture.mkdir(parents=True)
+            for output in outputs:
+                shutil.copyfile(output,args.capture/output.name)

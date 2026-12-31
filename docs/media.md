@@ -122,7 +122,7 @@ MoonBit 调用方使用 `ChapterRebuildReader::for_toc(size)`，通过 `request`
 
 **写入时哪些字节会变？**
 
-保留前置或后置 `moov` 的位置顺序，重建章节样本及索引，统一将音视频和章节块偏移写为 `co64`。音视频不重编码。仅有 QuickTime 的成片不新增 Nero 表，最多 2,000 章，新章节样本合计不超过 2 MiB。若有 Nero 表，同步更新其标题和起点，按最近 100 纳秒写入，刻度碰撞即拒绝。此时最多 255 章，每标题至多 255 个 UTF-8 字节，不截断。
+保留前置或后置 `moov` 的位置顺序，重建章节样本及索引，音视频块偏移统一写为 `co64`。本分支将新建或重建的章节合成一个块。如果这个块在输出文件中的起点不超过 4,294,967,295 字节，就用 `stco`，更大的偏移仍用 `co64`。前置 `moov` 会按最终的表宽重新计算所有受影响的偏移。[跨工具复核](#章节在其他读取器中是否可见)说明了取舍。音视频不重编码。仅有 QuickTime 的成片不新增 Nero 表，最多 2,000 章，新章节样本合计不超过 2 MiB。若有 Nero 表，同步更新其标题和起点，按最近 100 纳秒写入，刻度碰撞即拒绝。此时最多 255 章，每标题至多 255 个 UTF-8 字节，不截断。
 
 **在 MoonBit 里调用**
 
@@ -177,3 +177,19 @@ moon run . --target native --release -- --rebuild "可信原件.m4b" "成片.m4b
 **离线使用**　运行 `moon build --target js --release`，再运行 `node web/build.mjs`。双击生成的 `_build/site/index.html` 即可使用，也可以单独复制到其他电脑。
 
 **浏览器回归测试**　在安装了 Chrome 和 Python Playwright 的环境运行 `python web/verify.py`。再运行 `python -B web/verify_media.py`，它会先运行 `verify_mp4.py` 进行媒体验证，再测试真实拖放事件、读取量、报告、换片取消、窄屏和网络隔离。另安装 Mutagen（CI 使用 `mutagen==1.47.0`）并运行 `python -B web/verify_repair.py`。该测试用 FFmpeg 生成合成素材，经网页生成新副本，逐轨比较时间基和编解码配置哈希，逐包比较 SHA-256、PTS、DTS、时长与大小，用 FFprobe 读回章节，有 Nero 时再用 Mutagen 复核。Playwright 和 Mutagen 仅用于测试。
+
+### 章节在其他读取器中是否可见
+
+在 0.3.0 中，小文件的 QuickTime 章节轨也使用 64 位的 `co64`。我们用 3.2 秒 AAC 分别测试前置和后置 `moov`，各做一次首次写入和一次替换。四份文件都只有 QuickTime 目录。FFprobe 9.0.1 与 music-metadata 13.11.0 都能读取标题，TagLib-Wasm 3.0.3 的 `getChapters()` 返回空目录。使用此分支后，三个读取器都能读出四份文件的全部标题和起点。只看有 Nero 备用表的文件，可能发现不了这个差异。此结论限于测试版本和样片，偏移必须用 64 位保存的文件仍可能受限。
+
+下面用[写入测试](../web/verify_write.py)的四个下载件另做交叉验证，包括 MP4、M4B、重复标题和表情符号。常规测试只依赖现有环境。以下额外步骤需要 Node.js 24 和 npm，仅在新建的临时目录安装两款读取器。先按[测试说明](cli.md#验证离线体验与媒体修复)完成离线页构建，再从仓库根目录运行。
+
+```sh
+work=$(mktemp -d)
+python -B web/verify_write.py --capture "$work/outputs"
+cp web/check_readers.mjs "$work/"
+npm install --prefix "$work" --ignore-scripts --no-audit --no-fund --save-exact music-metadata@13.11.0 taglib-wasm@3.0.3
+node "$work/check_readers.mjs" "$work/outputs"
+```
+
+[检查脚本](../web/check_readers.mjs)逐项核对标题、起点及 TagLib-Wasm 的 `quicktime` 来源，另列各读者的末章终点。我们的 48 kHz AAC 样片中，FFprobe 与 music-metadata 给出的末章终点为 3,200 或 3,000 毫秒，TagLib-Wasm 分别给出 3,221 或 3,021 毫秒。验证章节长度请直接查章节轨的时间表。不要根据某个读取器估算的末尾时间改写文件。

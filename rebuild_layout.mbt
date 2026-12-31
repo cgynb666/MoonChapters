@@ -19,24 +19,51 @@ fn Relocation::media(self : Relocation, at : Int64) -> Int64 raise Invalid {
 }
 
 ///|
-/// Always emit co64. This fixes the width before calculating the moov size,
-/// so crossing 4 GiB never causes another change in the layout.
+/// Each rebuilt chapter track has exactly one chunk. Some readers ignore
+/// co64 for text tracks, so use the smallest width that can hold its start.
+fn chapter_offsets(at : Int64) -> (String, Bytes) raise Invalid {
+  guard at >= 0L && at <= 9007199254740991L else {
+    raise Input("章节块偏移超出安全整数范围")
+  }
+  let out = @buffer.Buffer()
+  out.write_int_be(0)
+  out.write_int_be(1)
+  if at <= 4294967295L {
+    out.write_int_be(at.to_int())
+    ("stco", out.to_bytes())
+  } else {
+    out.write_int64_be(at)
+    ("co64", out.to_bytes())
+  }
+}
+
+///|
+/// With a front moov, choosing co64 moves the chunk four bytes further.
+/// Price the stco layout first, even if the draft needed a wide offset.
+/// This also resolves cases where both widths are self-consistent.
+fn front_movie_delta(draft_at : Int64, measured : Int64) -> Int64 {
+  let narrow = measured - (if draft_at > 4294967295L { 4L } else { 0L })
+  if draft_at + narrow <= 4294967295L {
+    narrow
+  } else {
+    narrow + 4L
+  }
+}
+
+///|
+/// Audio and video always use co64, so moving their chunks never changes
+/// the size of their tables.
 fn relocated_offsets(
   raw : BytesView,
   width : Int32,
-  chapter : Bool,
   layout : Relocation,
 ) -> Bytes raise Invalid {
   let out = @buffer.Buffer()
-  let n = if chapter { 1 } else { repair_count(raw, width) }
+  let n = repair_count(raw, width)
   out.write_int_be(0)
   out.write_int_be(n)
-  if chapter {
-    out.write_int64_be(layout.first + layout.shift)
-  } else {
-    for i in 0..<n {
-      out.write_int64_be(layout.media(mp_num(raw, 8 + width * i, width)))
-    }
+  for i in 0..<n {
+    out.write_int64_be(layout.media(mp_num(raw, 8 + width * i, width)))
   }
   out.to_bytes()
 }
@@ -112,10 +139,15 @@ fn rebuild_children(
         }
         nero[:]
       }
-      ("stbl", "stco") | ("stbl", "co64") => {
-        name = "co64"
-        relocated_offsets(b, if tag == "stco" { 4 } else { 8 }, chapter, layout)[:]
-      }
+      ("stbl", "stco") | ("stbl", "co64") =>
+        if chapter {
+          let (kind, body) = chapter_offsets(layout.first + layout.shift)
+          name = kind
+          body[:]
+        } else {
+          name = "co64"
+          relocated_offsets(b, if tag == "stco" { 4 } else { 8 }, layout)[:]
+        }
       ("stbl", "stts") => if chapter { data.times[:] } else { b }
       ("stbl", "stsc") => if chapter { data.map[:] } else { b }
       ("stbl", "stsz") => if chapter { data.sizes[:] } else { b }
