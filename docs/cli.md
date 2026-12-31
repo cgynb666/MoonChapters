@@ -47,10 +47,12 @@ node chapters.mjs export cue examples/两段课程.cue 分轨导出.ffmeta --fra
 
 ## 构建和验证
 
-开发和测试使用 MoonBit CLI 0.1.20261207。Windows 运行 `.\verify.cmd` 优先使用本地 `.tools/sdk`，找不到时使用 PATH 里的工具链，其他机器需预装兼容版 MoonBit 和 Node.js 24。没有 npm 包依赖。下列命令可在已有工具链的终端逐条运行。
+本分支用 `moonc 1.0.0-rc3` 和 Node.js 24 验证。执行 `moon version --all` 查看编译器版本。Windows 的 `.\verify.cmd` 依次查找 `MOON_HOME`、项目本地 `.tools/sdk` 和 PATH。建议显式指向当前工具链，避免旧缓存。无需安装 npm 包。其他系统也可逐条运行下列命令。
 
 ```powershell
-moon check
+moon version --all
+moon fmt --check
+moon check --deny-warn
 moon test --target wasm-gc
 moon test --target js
 moon build --target js --release
@@ -74,6 +76,10 @@ python -B web/verify_repair.py
 python -B web/verify_rebuild.py
 python -B web/verify_write.py
 python -B web/verify_sample.py
+python -B verify_aac.py --large
+python -B web/verify_long.py
+python -B web/verify_reference.py
+python -B web/verify_listening.py
 ```
 
-最后一条会在断网 Chrome 中生成并下载月相样片的修复副本，同时检查篡改拦截、下载保护和关闭体验后的编辑状态。Native 用法另见[独立消费端](library.md#比较两份审计结果与批量处理)。
+网页测试在断网 Chrome 中生成并下载月相样片和音频演练的修复副本，同时检查篡改拦截、下载保护和关闭体验后的编辑状态。Native 用法另见[独立消费端](library.md#比较两份审计结果与批量处理)。
