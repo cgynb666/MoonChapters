@@ -1,15 +1,20 @@
 ///|
+priv enum RebuildSource {
+  Reference(String)
+  Outline(String)
+  InternalNero
+}
+
+///|
 /// No truncation. A failed or interrupted write is never reported as verified.
 fn rebuild(
-  original : String,
+  source : RebuildSource,
   target : String,
   output : String?,
-  toc~ : Bool,
 ) -> Json raise {
-  let ref_file = if toc {
-    None
-  } else {
-    Some(@fs.open(original, mode=ReadOnly))
+  let ref_file = match source {
+    Reference(path) => Some(@fs.open(path, mode=ReadOnly))
+    _ => None
   }
   defer (fn() { if ref_file is Some(f) { f.close() } })()
   let ref_state = match ref_file {
@@ -20,7 +25,7 @@ fn rebuild(
     None => None
     Some(f) => Some(audit_file(f))
   }
-  let text = if toc {
+  let text = if source is Outline(original) {
     let file = @fs.open(original, mode=ReadOnly)
     defer file.close()
     let size = file.size()
@@ -38,7 +43,7 @@ fn rebuild(
   defer src.close()
   let stamp = src.mtime()
   let size = src.size()
-  let reader = if toc {
+  let reader = if source is Outline(_) {
     @mc.ChapterRebuildReader::for_toc(src.size())
   } else {
     @mc.ChapterRebuildReader::new(src.size())
@@ -46,9 +51,22 @@ fn rebuild(
   while reader.request() is Some(r) {
     reader.feed(r.offset, read_range(src, r.offset, r.length))
   }
-  let plan = match a {
-    Some(reference) => reader.plan(reference)
-    None => reader.plan_toc(text)
+  let recovery = if source is InternalNero {
+    Some(reader.recover_nero())
+  } else {
+    None
+  }
+  let plan = match (a, recovery) {
+    (Some(reference), _) => reader.plan(reference)
+    (_, Some(r)) => r.rebuild()
+    _ => reader.plan_toc(text)
+  }
+  fn unchanged() -> Bool raise {
+    let now = src.mtime()
+    src.size() == size && now.sec() == stamp.sec() && now.nsec() == stamp.nsec()
+  }
+  guard unchanged() else {
+    raise @mc.Invalid::Input("预览时文件发生变化")
   }
   let evidence : Json = if plan.requires_aac() {
     guard ref_file is Some(f) && ref_state is Some((n, before)) else {
@@ -75,7 +93,7 @@ fn rebuild(
       raise @mc.Invalid::Input("读取期间文件已变化，停止重建")
     }
     result.to_json()
-  } else if toc {
+  } else if source is Outline(_) || source is InternalNero {
     Json::null()
   } else {
     {
@@ -84,6 +102,9 @@ fn rebuild(
     }
   }
   guard output is Some(path) else {
+    if recovery is Some(r) {
+      return r.preview_json()
+    }
     // Use the same input order as batch comparison. Only planned describes the copy.
     let target_audit = audit_file(src)
     guard a is Some(reference) else {
@@ -146,7 +167,20 @@ fn rebuild(
       )
     }
   }
-  plan.verify(audit_file(dest))
+  let actual = audit_file(dest)
+  if recovery is Some(r) {
+    let verdict = verify_open_audio(src, dest)
+    r.verify(actual, verdict)
+    guard unchanged() else {
+      raise @mc.Invalid::Input("副本复核时源文件发生变化")
+    }
+    return {
+      "verified": true,
+      "copy_audio": verdict.to_json(),
+      "recovery": r.preview_json(),
+    }
+  }
+  plan.verify(actual)
   {
     "reference_audio": evidence,
     "verified": true,

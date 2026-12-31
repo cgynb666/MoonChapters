@@ -65,7 +65,7 @@ node --test check.test.mjs export.test.mjs probe_js/bridge.test.mjs
 
 ### 验证离线体验与媒体修复
 
-在仓库根目录完成上述 JS 构建。另需 Chrome、Python 3、Playwright、Mutagen、FFmpeg（含 libx264）和 ffprobe。可在独立 Python 虚拟环境中运行下列命令。
+在仓库根目录完成上述 JS 构建。另需 Chrome、Python 3.10 或以上、Playwright、Mutagen、FFmpeg（含 libx264）和 ffprobe。可在独立 Python 虚拟环境中运行下列命令。
 
 ```sh
 python -m pip install playwright==1.61.0 mutagen==1.47.0
@@ -80,6 +80,7 @@ python -B verify_aac.py --large
 python -B web/verify_long.py
 python -B web/verify_reference.py
 python -B web/verify_listening.py
+python -B web/verify_recovery.py
 ```
 
 网页测试在断网 Chrome 中生成并下载月相样片和音频演练的修复副本，同时检查篡改拦截、下载保护和关闭体验后的编辑状态。Native 用法另见[独立消费端](library.md#比较两份审计结果与批量处理)。

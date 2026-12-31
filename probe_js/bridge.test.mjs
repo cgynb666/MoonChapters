@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { probe, open_aac } from '../_build/js/release/build/probe_js/probe_js.js'
-import { open_repair } from '../_build/js/release/build/js/js.js'
+import { readFileSync } from 'node:fs'
+import { open_repair, open_nero_recovery } from '../_build/js/release/build/js/js.js'
 
 const empty = new Uint8Array()
 const header = Uint8Array.of(0, 0, 0, 8, 102, 114, 101, 101)
@@ -58,4 +59,27 @@ test('invalid repair offsets and short reads permanently stop the stream', () =>
     assert.ok(JSON.parse(next(at, at === 0 || at === -1 ? empty : header)).error)
     assert.ok(JSON.parse(next(0, header)).error)
   }
+})
+
+test('single-input recovery owns its ranges even when a JS host recycles a buffer', () => {
+  const file = readFileSync(new URL('../web/sample/tide.m4b', import.meta.url))
+  const scratch = new Uint8Array(file.length)
+  const edits = []
+  let verify
+  const next = open_nero_recovery(file.length,
+    (at,count,bytes)=>edits.push({at,count,bytes}), check=>{ verify=check })
+  let q = JSON.parse(next(-1,empty))
+  while ('offset' in q) {
+    const {offset,length} = q
+    scratch.set(file.subarray(offset,offset+length))
+    q = JSON.parse(next(offset,scratch.subarray(0,length)))
+    scratch.fill(0)
+  }
+  assert.equal(q.error, undefined)
+  assert.deepEqual(q.boundaries.map(x=>x.retained_sample), [null,1,null])
+  assert.ok(edits.length >= 3)
+  assert.equal(q.expected_packets, 10314)
+  for (const count of [NaN, Infinity, 0, 10313, 4.2, 10000001])
+    assert.ok(verify(null,count))
+  assert.ok(JSON.parse(next(-1,empty)).error)
 })

@@ -89,6 +89,7 @@ jobs:
           python -B web/verify_long.py --native
           python -B web/verify_reference.py --native
           python -B web/verify_listening.py
+          python -B web/verify_recovery.py --native
       - name: Optional AAC benchmark on a pinned public LibriVox recording
         if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[aac-public-sample]')
         run: |
@@ -98,6 +99,7 @@ jobs:
             https://archive.org/download/usconstitution_1610_librivox/usconstitution_1610_librivox.m4b -o "$file"; then
             echo "11c9e27a3f49bdbebbcf92282db91315e1b2db2b53f19be4fe7751deb82db9dc  $file" | sha256sum --check
             python -B verify_aac.py --native --pair "$file" "$file"
+            python -B web/replay_recording.py "$file" --native
           else
             echo "::warning::Public recording unavailable. External benchmark skipped."
           fi

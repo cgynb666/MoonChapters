@@ -145,7 +145,7 @@ fn mp_title(b : BytesView) -> String raise Invalid {
   s.trim().to_owned()
 }
 
-// Nero carries starts but no independent final boundary. Use only as a cross-check.
+// Nero has no independent final boundary. A recovery needs measured playback.
 
 ///|
 fn mp_nero(b : BytesView) -> Array[(BigInt, String)] raise Invalid {

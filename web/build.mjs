@@ -5,6 +5,7 @@ const path = name => new URL(name, import.meta.url)
 const read = name => readFileSync(path(name), 'utf8').replaceAll('\r\n', '\n')
 const sample = name => read('../examples/' + name).trimEnd()
 const fixtures = {
+  recovery: readFileSync(path('sample/tide.m4b')).toString('base64'),
   recordings: ['damaged','take-a','take-b'].map(name =>
     readFileSync(path('sample/'+name+'.m4b')).toString('base64')),
   film: readFileSync(path('sample/moon.mp4')).toString('base64'),
@@ -15,6 +16,7 @@ const fixtures = {
 }
 const core = read('../_build/js/release/build/js/js.js')
 const main = read('app.mjs')
+  .replace('./recovery.mjs', 'data:text/javascript;base64,' + Buffer.from(read('recovery.mjs')).toString('base64'))
   .replace('./listening.mjs', 'data:text/javascript;base64,' + Buffer.from(read('listening.mjs')).toString('base64'))
   .replace('./sample.mjs', 'data:text/javascript;base64,' + Buffer.from(read('sample.mjs')).toString('base64'))
   .replace('./repair.mjs', 'data:text/javascript;base64,' + Buffer.from(read('repair.mjs')).toString('base64'))
