@@ -12,6 +12,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
+from mutagen import version as mutagen_version
 from mutagen.mp4 import MP4
 from playwright.sync_api import sync_playwright, expect
 from verify_long import ROOT, audio, boxes, chapters, ff, inspect, nero
@@ -59,9 +60,14 @@ def check_copy(damaged, restored, report, expected, binary=None):
             return (2*v*10**7 + hz)//(2*hz)
         assert rounded(x) == tick and rounded(x+1) > tick and (not x or rounded(x-1) < tick)
     assert chapters(restored) == expected
-    assert [(c.start, c.title) for c in MP4(restored).chapters] == [
-        (t/10**7, title) for t, title in nero(damaged)]
     _, layout = inspect(restored)
+    # Legacy 1.47.0 scales by movie Hz. The raw chpl and QT assertions
+    # above do not use this third-party interpretation of the timestamps.
+    legacy = mutagen_version == (1, 47, 0)
+    for c, (tick, title) in zip(MP4(restored).chapters, nero(damaged), strict=True):
+        expected_start = tick/10000/layout['movie_hz'] if legacy else tick/10000000
+        assert c.title == title and abs(c.start - expected_start) < 1e-8
+    print('Mutagen', mutagen_version, 'legacy clock' if legacy else '100 ns ticks')
     assert layout['chapter_hz'] == q['planned']['chapter_hz']
     assert max(layout['steps']) < 2**31-1
     packets = audio(damaged)
