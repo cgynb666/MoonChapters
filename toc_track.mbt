@@ -74,7 +74,7 @@ fn words(xs : Array[Int64]) -> Bytes {
 
 ///|
 /// An untrimmed, disabled QuickTime text track. The sample
-/// data is inserted before the first old mdat byte. Track offsets use co64.
+/// data is inserted before the first old mdat byte.
 fn NewTextTrack::encode(
   t : NewTextTrack,
   data : ChapterData,
@@ -115,12 +115,13 @@ fn NewTextTrack::encode(
     Bytes::make(6, 0),
     atom("ftab", [b"\x00\x01\x00\x01\x00"]),
   ])
+  let (kind, offsets) = chapter_offsets(at)
   let st = atom("stbl", [
     atom("stsd", [words([0L, 1L]), desc]),
     atom("stts", [data.times]),
     atom("stsc", [data.map]),
     atom("stsz", [data.sizes]),
-    atom("co64", [words([0L, 1L]), at.reinterpret_as_uint64().to_be_bytes()]),
+    atom(kind, [offsets]),
   ])
   atom("trak", [tk, atom("mdia", [md, h, atom("minf", [gm, di, st])])])
 }

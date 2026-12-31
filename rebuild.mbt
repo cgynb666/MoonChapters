@@ -237,14 +237,21 @@ fn ChapterRebuildReader::assemble(
   let old_movie = movie.offset - self.movie_start + movie.length.to_int64()
   let layout : Relocation = { first, end, delta, shift: header_delta, }
   let draft = rebuild_movie(raw[:], data, layout)
-  let movie_delta = draft.length().to_int64() - old_movie
-  let finished = if self.movie_start < self.media_start && movie_delta != 0L {
+  let front = self.movie_start < self.media_start
+  let measured = draft.length().to_int64() - old_movie
+  let movie_delta = if front {
+    front_movie_delta(first + header_delta, measured)
+  } else {
+    measured
+  }
+  let finished = if front && movie_delta != 0L {
     rebuild_movie(raw[:], data, { ..layout, shift: header_delta + movie_delta, })
   } else {
     draft
   }
   let output_size = p.size + delta + header_delta + movie_delta
-  guard draft.length() == finished.length() && output_size <= 9007199254740991L else {
+  guard finished.length().to_int64() == old_movie + movie_delta &&
+    output_size <= 9007199254740991L else {
     raise Input("重建后的文件大小超限")
   }
   let changes : Array[RebuildEdit] = [

@@ -6,12 +6,12 @@ test "4 GiB transitions widen both box and chunk fields without allocating the p
   assert_true(large.length() == 16 && mp_num(large[:], 8, 8) == 4294967304L)
   let map : Relocation = { first: 100L, end: 200L, shift: 32L, delta: 200L, }
   let src = mp_join([mp_be(0), mp_be(2), mp_be(99), mp_be(-1)])
-  let table = relocated_offsets(src[:], 4, false, map)
+  let table = relocated_offsets(src[:], 4, map)
   assert_true(
     mp_num(table[:], 8, 8) == 131L && mp_num(table[:], 16, 8) == 4294967527L,
   )
   let smaller : Relocation = { ..map, shift: -8L, delta: -50L, }
-  let again = relocated_offsets(table[:], 8, false, { ..smaller, first: 150L, })
+  let again = relocated_offsets(table[:], 8, { ..smaller, first: 150L, })
   assert_true(
     mp_num(again[:], 8, 8) == 123L && mp_num(again[:], 16, 8) == 4294967469L,
   )
