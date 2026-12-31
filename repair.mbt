@@ -48,9 +48,9 @@ pub fn TitleRepair::patches(self : TitleRepair) -> Array[TitlePatch] {
 
 ///|
 /// Unlike the read-only reader this also checks media placement.
-pub struct Mp4RepairReader {
-  priv probe : Mp4Probe
-  priv mut nero_offsets : Array[Int64]?
+struct Mp4RepairReader {
+  probe : Mp4Probe
+  mut nero_offsets : Array[Int64]?
 }
 
 ///|

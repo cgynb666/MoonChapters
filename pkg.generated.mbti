@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "cgynb666/moonchapters"
 
 import {
@@ -68,9 +68,7 @@ pub(all) enum AacVerdict {
 }
 pub fn AacVerdict::to_json(Self) -> @json.Json
 
-pub struct AacVerifier {
-  // private fields
-}
+type AacVerifier
 pub fn AacVerifier::cancel(Self) -> Unit
 pub fn AacVerifier::feed(Self, AacSide, Int64, Bytes) -> Unit
 pub fn AacVerifier::finish(Self) -> AacVerdict
@@ -96,9 +94,7 @@ pub fn ChapterRebuild::preview_json(Self) -> @json.Json
 pub fn ChapterRebuild::requires_aac(Self) -> Bool
 pub fn ChapterRebuild::verify(Self, Mp4Audit) -> Unit raise Invalid
 
-pub struct ChapterRebuildReader {
-  // private fields
-}
+type ChapterRebuildReader
 pub fn ChapterRebuildReader::feed(Self, Int64, Bytes) -> Unit raise Invalid
 pub fn ChapterRebuildReader::for_toc(Int64) -> Self raise Invalid
 pub fn ChapterRebuildReader::new(Int64) -> Self raise Invalid
@@ -196,9 +192,7 @@ pub struct Mp4Pair {
   group : Int32?
 }
 
-pub struct Mp4Probe {
-  // private fields
-}
+type Mp4Probe
 pub fn Mp4Probe::audit(Self) -> Mp4Audit raise Invalid
 pub fn Mp4Probe::feed(Self, Int64, Bytes) -> Unit raise Invalid
 pub fn Mp4Probe::finish(Self) -> Mp4Info raise Invalid
@@ -211,9 +205,7 @@ pub struct Mp4Range {
   length : Int32
 }
 
-pub struct Mp4RepairReader {
-  // private fields
-}
+type Mp4RepairReader
 pub fn Mp4RepairReader::feed(Self, Int64, Bytes) -> Unit raise Invalid
 pub fn Mp4RepairReader::new(Int64) -> Self raise Invalid
 pub fn Mp4RepairReader::plan(Self, TitleBasis) -> TitleRepair raise Invalid
